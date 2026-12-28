@@ -1,0 +1,93 @@
+// Auto's model provider kind, and what a session's worker asks the server: the rule, what ran out, how full it is.
+import { arr, bool, int, method, obj, opt, Server, SessionId, type Static, str } from "@earendil-works/pi-roam/v1";
+import { type ModelId, ModelProvider, type ProviderTypeId } from "@earendil-works/pi-roam/v1/providers";
+import { maxxerPlugin } from "./plugin.ts";
+
+/** The provider of the "Auto" model, one per Pi. A request of it goes to a real model chosen at that moment. */
+export const AutoKind = maxxerPlugin.thing("auto", {
+	implements: ModelProvider,
+	version: 1,
+	seed: { name: "Auto", input: {} },
+	input: obj({}),
+	ticks: {},
+});
+
+export const AUTO_PROVIDER = "auto" as ProviderTypeId;
+
+/** Its one model. The window and output are the least the entries behind it are expected to have. */
+export const AUTO_MODEL = {
+	id: "subscriptions-first" as ModelId,
+	name: "Auto (subscriptions first)",
+	api: "maxxer-auto",
+	provider: AUTO_PROVIDER,
+	baseUrl: "http://localhost:0",
+	reasoning: true,
+	input: ["text", "image"],
+	cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+	contextWindow: 200_000,
+	maxTokens: 32_000,
+};
+
+export const RungSchema = obj({
+	provider: str({ min: 1, max: 200 }),
+	model: str({ min: 1, max: 200 }),
+	thinking: opt(str({ max: 20 })),
+	pool: opt(str({ max: 80 })),
+	/** Percent of a window at which the entry is passed over (default 100: use it all). */
+	switchAt: opt(int({ min: 1, max: 100 })),
+});
+
+export const LimitSchema = obj({ pool: str({ max: 200 }), until: int({ min: 0 }), misses: int({ min: 0 }) });
+
+const WindowSchema = obj({
+	window: str({ max: 20 }),
+	used: int({ min: 0 }),
+	resetsAt: int({ min: 0 }),
+	sinceUsed: int({ min: 0 }),
+	sinceTokens: int({ min: 0 }),
+	rise: int(),
+});
+
+export const UsageSchema = obj({
+	pool: str({ max: 200 }),
+	windows: arr(WindowSchema),
+	blocked: bool(),
+	readAt: int({ min: 0 }),
+});
+
+/** The model that last answered a conversation (`pool` is its key), and why earlier entries were passed over. */
+export const LastSchema = obj({ pool: str({ max: 200 }), model: str(), why: str(), at: int({ min: 0 }) });
+
+export const StateSchema = obj({
+	ladder: arr(RungSchema),
+	limits: arr(LimitSchema),
+	usage: arr(UsageSchema),
+	last: arr(LastSchema),
+});
+export type State = Static<typeof StateSchema>;
+
+/** One rule and one set of limits for the Pi. Session workers only. */
+export const Switching = maxxerPlugin.remote("switching", {
+	version: 1,
+	params: {},
+	hostAddress: () => Server(),
+	admission: obj({ session: SessionId }),
+	methods: {
+		read: method(obj({}), StateSchema),
+		setLadder: method(obj({ ladder: arr(RungSchema) })),
+		setLimit: method(LimitSchema),
+		clearLimits: method(obj({})),
+		setUsage: method(UsageSchema),
+		setLast: method(LastSchema),
+	},
+});
+
+/** What a conversation shows when Auto changes the model: the new one, the one before, and why earlier ones are out. */
+export type Said = {
+	model: string;
+	from: string;
+	skipped: { model: string; until: number }[];
+};
+
+/** The line in the conversation. Shown only: the model never reads it. */
+export const ModelEntry = maxxerPlugin.entry<Said>("model");

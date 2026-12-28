@@ -1,0 +1,9 @@
+/* One quiet line in the conversation, set as its "Start of conversation" is: no surface of its own. */
+.line {
+	margin: 0;
+	padding-inline: 1rem;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	text-align: center;
+	text-wrap: balance;
+}

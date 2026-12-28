@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "demo.model",
+	"version": "0.1.0",
+	"title": "Demo model",
+	"description": "A model provider for tests: the faux models answer as each test scripts them, no network, no keys."
+}
