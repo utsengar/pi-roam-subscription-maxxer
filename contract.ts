@@ -1,4 +1,4 @@
-// Sub Maxxer's model provider kind, and what a session's worker asks the server: the rule, what ran out, how full it is.
+// Sub Maxxer's model provider kind, and what a session's worker asks the server: the orders, what ran out, how full each quota is.
 import {
 	arr,
 	int,
@@ -17,14 +17,14 @@ import { type ModelId, ModelProvider, type ProviderTypeId } from "@earendil-work
 import { messages } from "./messages.ts";
 import { maxxerPlugin } from "./plugin.ts";
 
-export const AUTO_PROVIDER = "auto" as ProviderTypeId;
+export const MAXXER_PROVIDER = "auto" as ProviderTypeId;
 
 /** Its two models, each with an order of its own. The window and output are the least the entries behind it are expected to have. */
-export const AUTO_MODEL = {
+export const EVERYDAY_MODEL = {
 	id: "subscriptions-first" as ModelId,
 	name: "Sub Maxxer",
 	api: "maxxer-auto",
-	provider: AUTO_PROVIDER,
+	provider: MAXXER_PROVIDER,
 	baseUrl: "http://localhost:0",
 	reasoning: true,
 	input: ["text", "image"],
@@ -34,7 +34,7 @@ export const AUTO_MODEL = {
 };
 
 /** The second choice. The first keeps its id from when it was the only one. */
-export const DEEP_MODEL = { ...AUTO_MODEL, id: "deep" as ModelId };
+export const DEEP_MODEL = { ...EVERYDAY_MODEL, id: "deep" as ModelId };
 
 export const CHOICES = { everyday: "Everyday", deep: "Deep" } as const;
 export type Choice = keyof typeof CHOICES;
@@ -43,6 +43,7 @@ const ChoiceSchema = union([lit("everyday"), lit("deep")]);
 export const RungSchema = obj({
 	provider: str({ min: 1, max: 200 }),
 	model: str({ min: 1, max: 200 }),
+	/** Stored by earlier versions and not used: the conversation's own thinking level applies. */
 	thinking: opt(str({ max: 20 })),
 	/** The model's name as people read it ("Claude Sonnet 5.6"), for the Sub Maxxer entry in the model menu. */
 	name: opt(str({ max: 200 })),
@@ -70,7 +71,7 @@ export const UsageSchema = obj({
 	readAt: int({ min: 0 }),
 });
 
-/** What the Settings part shows: the rule, what ran out, how full each quota is. */
+/** What the Settings part shows: the orders, what ran out, how full each quota is. */
 export const SetupSchema = obj({
 	ladder: arr(RungSchema),
 	deep: arr(RungSchema),
@@ -79,8 +80,11 @@ export const SetupSchema = obj({
 });
 export type Setup = Static<typeof SetupSchema>;
 
-/** The provider of the "Sub Maxxer" model, one per Pi. A request of it goes to a real model chosen at that moment. */
-export const AutoKind = maxxerPlugin.thing("auto", {
+/**
+ * The provider of the two Sub Maxxer models, one per Pi. A request of one goes to a real model chosen at that moment.
+ * (`auto` is what the kind was first called; things of it are stored under that name.)
+ */
+export const MaxxerKind = maxxerPlugin.thing("auto", {
 	implements: ModelProvider,
 	version: 1,
 	seed: { name: "Sub Maxxer", input: {} },
@@ -113,7 +117,7 @@ export const StateSchema = obj({
 });
 export type State = Static<typeof StateSchema>;
 
-/** One rule and one set of limits for the Pi. Session workers only. */
+/** One pair of orders and one set of limits for the Pi. Session workers only. */
 export const Switching = maxxerPlugin.remote("switching", {
 	version: 2,
 	params: {},

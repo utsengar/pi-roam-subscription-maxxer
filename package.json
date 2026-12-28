@@ -1,6 +1,6 @@
 {
 	"name": "pi-roam-subscription-maxxer",
-	"version": "0.5.0",
+	"version": "0.6.0",
 	"type": "module",
 	"exports": {
 		"./contract": "./contract.ts"
@@ -9,7 +9,7 @@
 		"node": ">=26.15.1"
 	},
 	"peerDependencies": {
-		"@earendil-works/pi-roam": "^1.10.0"
+		"@earendil-works/pi-roam": "^1.12.0"
 	},
 	"devDependencies": {
 		"@earendil-works/pi-roam": "1.12.0",
@@ -22,7 +22,7 @@
 		"check": "tsc -p . && biome check --error-on-warnings . && pi-roam plugin check .",
 		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"test/*.test.ts\""
 	},
-	"description": "An Auto model for Pi Roam: use your subscriptions first, then a paid model, and see which and why",
+	"description": "Sub Maxxer: a Pi Roam plugin that uses your AI subscriptions first, then a paid model, and says which and why",
 	"license": "MIT",
 	"keywords": [
 		"pi-roam-plugin"

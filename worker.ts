@@ -1,4 +1,4 @@
-// In a session's worker: Sub Maxxer's request code, and the tools that set its rule and say what it did.
+// In a session's worker: Sub Maxxer's request code, and the tools that set its orders and say what it did.
 import {
 	arr,
 	type Context,
@@ -40,7 +40,7 @@ import {
 	thingHarness,
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { ModelProviderCode } from "@earendil-works/pi-roam/v1/worker/providers";
-import { AUTO_MODEL, AutoKind, DEEP_MODEL, ModelEntry, RungSchema, StateSchema, Switching } from "./contract.ts";
+import { DEEP_MODEL, EVERYDAY_MODEL, MaxxerKind, ModelEntry, RungSchema, StateSchema, Switching } from "./contract.ts";
 import { poolOf, type Rung } from "./ladder.ts";
 import { maxxerPlugin } from "./plugin.ts";
 import { type Routing, router, type Skipped, type Target } from "./router.ts";
@@ -107,7 +107,7 @@ const clear = defineTool({
 const drill = defineTool({
 	name: "maxxer__pretend_used_up",
 	description:
-		"A practice run: Sub Maxxer treats its first entry's quota as used up for `minutes`, so the next requests go to the next one. Only when the person asks to try the switching.",
+		"A practice run: Sub Maxxer treats the quota of Everyday's first entry as used up for `minutes`, so the next requests go to the next one. Only when the person asks to try the switching.",
 	parameters: obj({ minutes: int({ min: 1, max: 60 }) }),
 	structuredOutputSchema: obj({}),
 	execute: async ({ minutes }, _api, context) => {
@@ -138,7 +138,7 @@ export default defineFacet((host) => {
 			return id;
 		};
 
-		/** The rule entry's model, with the sign-in Pi holds for this session. */
+		/** An entry's model, with the sign-in Pi holds for this session. */
 		const connect = async (rung: Rung): Promise<Target> => {
 			const ctx = live!;
 			const models = runtime.value.host.hold(SessionModels, { workspace: workspace(), agents: "own" }, ctx);
@@ -178,15 +178,15 @@ export default defineFacet((host) => {
 			connect,
 		});
 
-		thingHarness(self, AutoKind);
-		self.contribute(ModelProviderCode, [{ kind: AutoKind.name, load: async () => router(routing) }]);
+		thingHarness(self, MaxxerKind);
+		self.contribute(ModelProviderCode, [{ kind: MaxxerKind.name, load: async () => router(routing) }]);
 
-		const setRule = defineTool({
-			name: "maxxer__set_auto",
+		const setOrder = defineTool({
+			name: "maxxer__set_order",
 			description:
-				"Sets the order of one of Sub Maxxer's two models, Everyday (the default) or Deep, for every session of this Pi: the models to use, best first (subscriptions, then paid ones). Only when the person asks. `provider` is a provider's id or name and `model` a model id, as pi__providers__model_provider__models answers them. Answers `auto`, the model of that choice to set for a conversation or session. `switchAt`: percent of a limit at which to leave an entry (default 100).",
+				"Sets the order of one of Sub Maxxer's two models, Everyday (the default) or Deep, for every session of this Pi: the models to use, best first (subscriptions, then paid ones). Only when the person asks. `provider` is a provider's id or name and `model` a model id, as pi__providers__model_provider__models answers them. Answers `chosen`, the model of that choice to set for a conversation or session. `switchAt`: percent of a limit at which to leave an entry (default 100).",
 			parameters: obj({ models: arr(RungSchema), choice: opt(union([lit("everyday"), lit("deep")])) }),
-			structuredOutputSchema: obj({ auto: union([obj({ provider: str(), model: str() }), nul()]) }),
+			structuredOutputSchema: obj({ chosen: union([obj({ provider: str(), model: str() }), nul()]) }),
 			execute: async ({ models: list, choice = "everyday" }, _api, context) => {
 				const offered =
 					(await chord(async (ctx) => {
@@ -198,7 +198,7 @@ export default defineFacet((host) => {
 					const row = offered.find(
 						(row) =>
 							(row.provider === rung.provider || row.name === rung.provider) &&
-							!row.models.some((each) => each.model === AUTO_MODEL.id) &&
+							!row.models.some((each) => each.model === EVERYDAY_MODEL.id) &&
 							row.models.some((each) => each.model === rung.model),
 					);
 					const info = row?.models.find((each) => each.model === rung.model);
@@ -209,10 +209,9 @@ export default defineFacet((host) => {
 					return { ...rung, provider: row.provider, name: info.name };
 				});
 				await server(context, (s, ctx) => s.setLadder({ choice, ladder: found }, ctx));
-				const auto = offered.find((row) => row.models.some((each) => each.model === AUTO_MODEL.id));
-				return answered({
-					auto: auto ? { provider: auto.provider, model: (choice === "deep" ? DEEP_MODEL : AUTO_MODEL).id } : null,
-				});
+				const own = offered.find((row) => row.models.some((each) => each.model === EVERYDAY_MODEL.id));
+				const model = (choice === "deep" ? DEEP_MODEL : EVERYDAY_MODEL).id;
+				return answered({ chosen: own ? { provider: own.provider, model } : null });
 			},
 		});
 
@@ -242,7 +241,7 @@ export default defineFacet((host) => {
 		self.contribute(HarnessPlugins, [
 			defineExtension({
 				name: maxxerPlugin.id("switch"),
-				tools: [status, setRule, drill, clear],
+				tools: [status, setOrder, drill, clear],
 				hooks: [
 					hook(GenerationTask, {
 						afterResponse: async (message, api, context) => {

@@ -1,4 +1,4 @@
-// Auto's request: go down the rule to the first entry with quota left, send there, and on a refusal for a limit
+// Sub Maxxer's request: go down the order to the first entry with quota left, send there, and on a refusal for a limit
 // go to the next, all inside the one request. The caller sees one answer.
 import {
 	type Api,
@@ -9,7 +9,7 @@ import {
 	type Provider,
 	type SimpleStreamOptions,
 } from "@earendil-works/pi-roam/v1/worker";
-import { AUTO_PROVIDER, DEEP_MODEL } from "./contract.ts";
+import { DEEP_MODEL, MAXXER_PROVIDER } from "./contract.ts";
 import {
 	busyLimits,
 	firstFree,
@@ -88,7 +88,7 @@ async function route(
 	const state = { ...read, ladder: choice === DEEP_MODEL.id ? (read.deep ?? []) : read.ladder };
 	if (state.ladder.length === 0)
 		throw new Error(
-			`Sub Maxxer has no rule yet. Tell any conversation: "Set Sub Maxxer ${choice === DEEP_MODEL.id ? "Deep" : "Everyday"}: Claude first, then a cheap model."`,
+			`Sub Maxxer has no models yet. Tell any conversation: "Set Sub Maxxer ${choice === DEEP_MODEL.id ? "Deep" : "Everyday"}: Claude first, then a cheap model."`,
 		);
 	let limits: Limits = Object.fromEntries(state.limits.map((limit) => [limit.pool, limit]));
 	// The names people know the entries' models by, as far as this request learned them.
@@ -129,7 +129,7 @@ async function route(
 		try {
 			target = await routing.connect(rung);
 		} catch (error) {
-			// Signed out, taken away, or set up in a way Auto can't use: the next entry may still answer.
+			// Signed out, taken away, or set up in a way Sub Maxxer can't use: the next entry may still answer.
 			if (options?.signal?.aborted === true) throw error;
 			unusable.set(rung, error instanceof Error ? error.message : String(error));
 			continue;
@@ -226,7 +226,7 @@ export function router(routing: () => Routing): Provider {
 		return out;
 	};
 	return {
-		id: AUTO_PROVIDER,
+		id: MAXXER_PROVIDER,
 		name: "Sub Maxxer",
 		auth: { apiKey: { name: "none", resolve: async () => ({ auth: {} }) } },
 		getModels: () => [],

@@ -2,7 +2,7 @@
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { NeurologyIcon, thingPage } from "@earendil-works/pi-roam/v1/web";
 import { type EntryRendererProps, entryRenderer } from "@earendil-works/pi-roam/v1/web/transcript";
-import { AutoKind, ModelEntry, type Said } from "./contract.ts";
+import { MaxxerKind, ModelEntry, type Said } from "./contract.ts";
 import { lineOf } from "./line.ts";
 import { messages } from "./messages.ts";
 import styles from "./model-line.module.css";
@@ -18,7 +18,7 @@ function ModelLine({ entry }: EntryRendererProps<Said>) {
 
 export default defineFacet((_host, self) => {
 	entryRenderer(self, ModelEntry, ModelLine);
-	thingPage(self, AutoKind, {
+	thingPage(self, MaxxerKind, {
 		title: messages.message("title"),
 		icon: NeurologyIcon,
 		views: [],

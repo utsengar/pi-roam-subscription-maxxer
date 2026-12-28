@@ -1,11 +1,11 @@
-// Auto's request code against two local stand-in services: it goes to the first entry, moves on within the same
+// The request code against two local stand-in services: it goes to the first entry, moves on within the same
 // request when that one refuses for a limit or its headers say it is full, and comes back after the reset.
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import { after, before, it } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { type Api, type Model, openAICompletionsApi, type Provider } from "@earendil-works/pi-roam/v1/worker";
-import { AUTO_MODEL, DEEP_MODEL } from "../contract.ts";
+import { DEEP_MODEL, EVERYDAY_MODEL } from "../contract.ts";
 import type { Limit } from "../ladder.ts";
 import { type Routing, router } from "../router.ts";
 import type { Usage } from "../usage.ts";
@@ -84,8 +84,8 @@ after(() => {
 	for (const server of servers) server.close();
 });
 
-/** Auto over the two stand-ins, its limits and usage kept in memory. */
-function auto(
+/** Sub Maxxer over the two stand-ins, its limits and usage kept in memory. */
+function maxxer(
 	ladder = [
 		{ provider: "plan", model: "plan" },
 		{ provider: "cheap", model: "cheap" },
@@ -110,7 +110,7 @@ function auto(
 			if (rung.model === "gone") throw new Error("signed out");
 			return {
 				model: {
-					...AUTO_MODEL,
+					...EVERYDAY_MODEL,
 					id: rung.model,
 					api: "openai-completions",
 					provider: rung.provider,
@@ -123,7 +123,7 @@ function auto(
 		},
 	};
 	const provider = router(() => routing);
-	const ask = async (signal?: AbortSignal, model = AUTO_MODEL) => {
+	const ask = async (signal?: AbortSignal, model = EVERYDAY_MODEL) => {
 		asked.length = 0;
 		const context = { messages: [{ role: "user", content: "Go.", timestamp: 0 }] } as unknown as Parameters<
 			Provider["streamSimple"]
@@ -140,17 +140,17 @@ function auto(
 it("sends to the first entry", async () => {
 	refusing = "";
 	used = "0.10";
-	assert.deepEqual((await auto().ask()).asked, ["plan"]);
+	assert.deepEqual((await maxxer().ask()).asked, ["plan"]);
 });
 
 it("follows Deep's own order when Deep is the model chosen", async () => {
 	refusing = "";
 	used = "0.10";
-	assert.deepEqual((await auto().ask(undefined, DEEP_MODEL)).asked, ["cheap"]);
+	assert.deepEqual((await maxxer().ask(undefined, DEEP_MODEL)).asked, ["cheap"]);
 });
 
 it("asks for less output rather than calling a pool used up, when the request is too big to pay for", async () => {
-	const a = auto();
+	const a = maxxer();
 	refusing = "";
 	// The first entry says it is full, so the next request goes to the paid one, which refuses any request above 4096.
 	used = "1";
@@ -172,7 +172,7 @@ it("asks for less output rather than calling a pool used up, when the request is
 });
 
 it("says why when the request is too big even at the smallest size", async () => {
-	const a = auto();
+	const a = maxxer();
 	refusing = "";
 	used = "1";
 	await a.ask();
@@ -186,7 +186,7 @@ it("says why when the request is too big even at the smallest size", async () =>
 });
 
 it("moves on inside the same request when refused for a limit, stays away, and comes back", async () => {
-	const a = auto();
+	const a = maxxer();
 	refusing = "limit";
 	used = "0.10";
 	const first = await a.ask();
@@ -195,7 +195,7 @@ it("moves on inside the same request when refused for a limit, stays away, and c
 	assert.equal(first.error, undefined);
 	assert.deepEqual(
 		a.went.at(-1)!.skipped.map((each) => each.model),
-		[AUTO_MODEL.name],
+		[EVERYDAY_MODEL.name],
 	);
 	assert.deepEqual((await a.ask()).asked, ["cheap"]);
 	refusing = "";
@@ -204,7 +204,7 @@ it("moves on inside the same request when refused for a limit, stays away, and c
 });
 
 it("passes over an entry its headers say is full, until the reset", async () => {
-	const a = auto();
+	const a = maxxer();
 	refusing = "";
 	used = "1.00";
 	assert.deepEqual((await a.ask()).asked, ["plan"]);
@@ -216,21 +216,21 @@ it("passes over an entry its headers say is full, until the reset", async () => 
 
 it("does not move on for an error that is not a limit", async () => {
 	refusing = "broken";
-	const answer = await auto().ask();
+	const answer = await maxxer().ask();
 	assert.deepEqual(answer.asked, ["plan"]);
 	assert.match(answer.error ?? "", /Boom|500/);
 });
 
 it("says so when every entry is used up", async () => {
 	refusing = "limit";
-	const answer = await auto([{ provider: "plan", model: "plan" }]).ask();
+	const answer = await maxxer([{ provider: "plan", model: "plan" }]).ask();
 	assert.match(answer.error ?? "", /nothing to send to.*used up until/);
 });
 
 it("passes over an entry that can't be used, and says so", async () => {
 	refusing = "";
 	used = "0.10";
-	const a = auto([
+	const a = maxxer([
 		{ provider: "gone", model: "gone" },
 		{ provider: "cheap", model: "cheap" },
 	]);
@@ -243,12 +243,12 @@ it("does not try another model once you stop the answer", async () => {
 	refusing = "";
 	const stopped = new AbortController();
 	stopped.abort();
-	const answer = await auto().ask(stopped.signal);
+	const answer = await maxxer().ask(stopped.signal);
 	assert.deepEqual(answer.asked, []);
 	assert.ok(answer.error !== undefined);
 });
 
-it("says what to do when there is no rule", async () => {
-	const answer = await auto([]).ask();
-	assert.match(answer.error ?? "", /no rule yet/);
+it("says what to do when there are no models", async () => {
+	const answer = await maxxer([]).ask();
+	assert.match(answer.error ?? "", /no models yet/);
 });

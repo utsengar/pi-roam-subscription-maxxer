@@ -16,7 +16,7 @@ import {
 	ValueRow,
 } from "@earendil-works/pi-roam/v1/web";
 import { ModelPicker, useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
-import { AUTO_MODEL, type AutoKind, type Choice } from "./contract.ts";
+import { type Choice, EVERYDAY_MODEL, type MaxxerKind } from "./contract.ts";
 import { busyLimits, nextUp, poolOf, type Rung } from "./ladder.ts";
 import { messages } from "./messages.ts";
 import styles from "./model-line.module.css";
@@ -31,7 +31,7 @@ const numbered = (at: number) =>
 		return <span className={styles.place}>{at}</span>;
 	};
 
-export function Settings({ held, readOnly }: ThingSettingsProps<typeof AutoKind, typeof SETTINGS_READ>) {
+export function Settings({ held, readOnly }: ThingSettingsProps<typeof MaxxerKind, typeof SETTINGS_READ>) {
 	const { t } = useMessages(messages);
 	const offered = useSessionModels(piId(), "new");
 	const providers = offered.kind === "ready" ? offered.rows : [];
@@ -59,11 +59,11 @@ export function Settings({ held, readOnly }: ThingSettingsProps<typeof AutoKind,
 			.join(" · ");
 	};
 	const swappable = providers
-		.filter((each) => !each.models.some((model) => model.model === AUTO_MODEL.id))
+		.filter((each) => !each.models.some((model) => model.model === EVERYDAY_MODEL.id))
 		.map((each) => ({ ...each, models: each.models.map((model) => ({ ...model, reasoning: false })) }));
 	const others = providers.filter(
 		(each) =>
-			!each.models.some((model) => model.model === AUTO_MODEL.id) &&
+			!each.models.some((model) => model.model === EVERYDAY_MODEL.id) &&
 			![...everyday, ...deep].some((rung) => rung.provider === each.provider),
 	);
 	const order = (choice: Choice, ladder: readonly Rung[]) => {

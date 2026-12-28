@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.6.0]
+
+- Ready for others to use: new README and screenshots, and Pi Roam 1.12 or newer is needed.
+- The tool that sets an order is `maxxer__set_order` (was `maxxer__set_auto`).
+
 ## [0.5.0]
 
 - Two choices in the model menu, Everyday and Deep, each with its own order. Conversations already on Sub Maxxer are

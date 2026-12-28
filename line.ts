@@ -16,5 +16,5 @@ export function lineOf({ model, from, skipped }: Said, now: number): string {
 	if (why !== "") return `Sub Maxxer ${from === "" ? "is using" : "switched to"} ${model}. ${why}`;
 	return from === ""
 		? `Sub Maxxer is using ${model}.`
-		: `Sub Maxxer switched from ${from} to ${model}, first in your rule.`;
+		: `Sub Maxxer switched from ${from} to ${model}, first in your order.`;
 }

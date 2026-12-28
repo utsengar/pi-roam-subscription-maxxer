@@ -22,9 +22,13 @@ type Message = { role: string; content: string | { text?: string }[] };
 const textOf = (message: Message) =>
 	typeof message.content === "string" ? message.content : message.content.map((part) => part.text ?? "").join("");
 
-const SET = `const { auto } = await tools.maxxer__set_auto({ models: [{ provider: "Demo", model: "claude", pool: "claude" }, { provider: "Demo", model: "deepseek", pool: "deepseek" }] });
-await tools.maxxer__set_auto({ choice: "deep", models: [{ provider: "Demo", model: "opus", pool: "claude" }, { provider: "Demo", model: "deepseek", pool: "deepseek" }] });
-await tools.pi__sessions__session__configure({ model: { ...auto, thinking: "off" } });`;
+const order = (...entries: readonly (readonly [string, string])[]) =>
+	JSON.stringify(entries.map(([provider, model]) => ({ provider, model })));
+const EVERYDAY = order(["Anthropic", "claude-sonnet"], ["OpenAI", "gpt-sol"], ["OpenRouter", "deepseek"]);
+const DEEP = order(["Anthropic", "claude-opus"], ["OpenAI", "gpt-astra"], ["OpenRouter", "deepseek"]);
+const SET = `const { chosen } = await tools.maxxer__set_order({ models: ${EVERYDAY} });
+await tools.maxxer__set_order({ choice: "deep", models: ${DEEP} });
+await tools.pi__sessions__session__configure({ model: { ...chosen, thinking: "off" } });`;
 
 const service = createServer((request, response) => {
 	let body = "";
@@ -33,7 +37,8 @@ const service = createServer((request, response) => {
 	});
 	request.on("end", () => {
 		const { model, messages } = JSON.parse(body) as { model: string; messages: Message[] };
-		if (model === "claude" && limited) {
+		const claude = model.startsWith("claude");
+		if (claude && limited) {
 			response.writeHead(429, { "content-type": "application/json", "x-should-retry": "false" });
 			response.end(JSON.stringify({ error: { message: "You have hit your usage limit. Try again in ~3h." } }));
 			return;
@@ -41,16 +46,31 @@ const service = createServer((request, response) => {
 		const prompt = textOf(messages.findLast((each) => each.role === "user") as Message);
 		let delta: object = { role: "assistant", content: "Got it." };
 		let finish = "stop";
-		if (/Set Sub Maxxer/.test(prompt)) {
+		if (/Set up Sub Maxxer/.test(prompt)) {
 			if (messages.at(-1)?.role === "user") {
 				const call = { name: "codemode", arguments: JSON.stringify({ code: SET }) };
 				delta = { role: "assistant", tool_calls: [{ index: 0, id: "call_1", type: "function", function: call }] };
 				finish = "tool_calls";
-			} else delta = { role: "assistant", content: "Sub Maxxer is set: Claude first, then DeepSeek." };
+			} else
+				delta = {
+					role: "assistant",
+					content: "Sub Maxxer is set: your subscriptions first, then DeepSeek on OpenRouter.",
+				};
 		} else if (/dinner/.test(prompt)) delta = { role: "assistant", content: "Lemon chickpea pasta, 20 minutes." };
 		else if (/shopping/.test(prompt))
 			delta = { role: "assistant", content: "Pasta, chickpeas, two lemons, garlic, parsley." };
-		response.writeHead(200, { "content-type": "text/event-stream" });
+		// How full a Claude subscription says it is.
+		const reset = String(Math.ceil(Date.now() / 1000) + 3 * 3600);
+		const usage = Object.fromEntries(
+			[
+				["5h", "0.42"],
+				["7d", "0.61"],
+			].flatMap(([window, used]) => [
+				[`anthropic-ratelimit-unified-${window}-utilization`, used],
+				[`anthropic-ratelimit-unified-${window}-reset`, reset],
+			]),
+		);
+		response.writeHead(200, { "content-type": "text/event-stream", ...(claude ? usage : {}) });
 		const chunk = (d: object, f: string | null) =>
 			`data: ${JSON.stringify({ id: "x", object: "chat.completion.chunk", created: 0, model, choices: [{ index: 0, delta: d, finish_reason: f }] })}\n\n`;
 		response.end(`${chunk(delta, null)}${chunk({}, finish)}data: [DONE]\n\n`);
@@ -66,7 +86,7 @@ it("shows which model answers, and why it changed", { skip: OUT === undefined, t
 	const model = join(home, "stand-in-model");
 	await cp(join(ROOT, "test/stand-in-model"), model, { recursive: true });
 	await symlink(join(ROOT, "node_modules"), join(home, "node_modules"));
-	const { FauxModelProvider } = await import("./stand-in-model/contract.ts");
+	const { VENDORS } = await import("./stand-in-model/contract.ts");
 	const page = await openPage(
 		{
 			plugins: [ROOT, model],
@@ -76,7 +96,7 @@ it("shows which model answers, and why it changed", { skip: OUT === undefined, t
 				return person(server, { name: "Alex", in: [pi], role: "admin" }, ctx);
 			},
 			viewport: DESKTOP,
-			colorScheme: "dark",
+			colorScheme: "light",
 			allowWarnings: "a bare test Pi",
 		},
 		context,
@@ -91,9 +111,10 @@ it("shows which model answers, and why it changed", { skip: OUT === undefined, t
 	const path = await server.host.root(async (ctx) => {
 		const things = await ctx.get(Things, {});
 		const pi = await things.pi({}, ctx);
-		const { thing } = await makeThing(things, FauxModelProvider, { workspace: pi, name: "Demo", input: {}, by }, ctx);
-		await makeThing(things, FauxModelProvider, { workspace: pi, name: "Spare", input: {}, by }, ctx);
-		const input = { model: { provider: thing, model: "claude", thinking: "off" }, location: null };
+		const providers: string[] = [];
+		for (const { name, kind } of VENDORS)
+			providers.push((await makeThing(things, kind, { workspace: pi, name, input: {}, by }, ctx)).thing);
+		const input = { model: { provider: providers[0], model: "claude-sonnet", thinking: "off" }, location: null };
 		const made = await makeWorkspace(
 			things,
 			SessionWorkspace,
@@ -124,18 +145,31 @@ it("shows which model answers, and why it changed", { skip: OUT === undefined, t
 		await waitFor(answer);
 	};
 	await sleep(3000);
-	await say("Set Sub Maxxer: Claude first, then DeepSeek.", "Sub Maxxer is set");
+	await say("Set up Sub Maxxer: my subscriptions first, then DeepSeek.", "Sub Maxxer is set");
 	await say("What can I cook for dinner?", "Lemon chickpea pasta");
-	await waitFor("Sub Maxxer is using Claude Sonnet.");
+	await waitFor("Sub Maxxer is using Claude Sonnet 5.6.");
 	// The model menu's entry names the model Sub Maxxer would use now.
-	await waitFor(/Everyday · Claude Sonnet\s*\(Sub Maxxer\)/);
+	await waitFor(/Everyday · Claude Sonnet 5\.6\s*\(Sub Maxxer\)/);
 	limited = true;
 	await say("Make me the shopping list.", "two lemons");
-	await waitFor("Claude Sonnet is used up until");
-	await waitFor(/Everyday · DeepSeek Flash\s*\(Sub Maxxer\)/);
+	await waitFor("Claude Sonnet 5.6 is used up until");
+	await waitFor(/Everyday · GPT-6\.2 Sol\s*\(Sub Maxxer\)/);
 	await sleep(1000);
 	await browser.screenshot(join(OUT!, "desktop.png"));
-	// The Settings part: the order, the entry the next request goes to, and what is connected beside it.
+	const click = async (find: string) => {
+		const at = (await browser.evaluate(
+			`(()=>{const e=${find};if(!e)return null;e.scrollIntoView({block:"center"});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`,
+		)) as { x: number; y: number } | null;
+		assert.ok(at, `nothing to press: ${find}\n${await browser.evaluate("document.body.innerText")}`);
+		for (const type of ["mousePressed", "mouseReleased"])
+			await browser.call("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
+		await sleep(1500);
+	};
+	// The model menu: the two choices.
+	await click(`document.querySelector("[data-providers-model-trigger]")`);
+	await waitFor("Deep · ");
+	await browser.screenshot(join(OUT!, "model-menu.png"));
+	await browser.escape();
 	const press = async (label: string) => {
 		const at = (await browser.evaluate(
 			`(()=>{const e=[...document.querySelectorAll("button,a")].filter(e=>e.getClientRects().length&&(e.getAttribute("aria-label")||e.innerText.trim()).startsWith(${JSON.stringify(label)})).pop();if(!e)return null;e.scrollIntoView({block:"center"});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`,
@@ -148,52 +182,44 @@ it("shows which model answers, and why it changed", { skip: OUT === undefined, t
 			await browser.call("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
 		await sleep(1500);
 	};
-	await page.open(path.replace(/[^/]+$/, "-/~settings"));
+	// The settings page, in a window narrow enough to show it alone.
+	const settings = path.replace(/[^/]+$/, "-/~settings");
+	await page.open(settings);
 	await waitFor("Public address");
 	await press("Model provider");
 	await press("Sub Maxxer");
-	await waitFor("Pick Everyday or Deep");
 	await waitFor("Next request");
 	await waitFor("Used up until");
-	await waitFor("Spare");
-	await waitFor("Connected, not in the order");
-	await sleep(1000);
+	const sheet = { width: 760, height: 900 };
+	await browser.size({ ...DESKTOP, ...sheet });
+	await sleep(1500);
 	await browser.screenshot(join(OUT!, "settings.png"));
 	await browser.size(PHONE);
-	await sleep(1000);
-	await browser.screenshot(join(OUT!, "settings-phone.png"));
-	// Swap Deep's first model from the page: its row's picker.
+	await page.open(path);
+	await waitFor("two lemons");
+	await sleep(1500);
+	await browser.screenshot(join(OUT!, "phone.png"));
+
+	// The settings page's two changes work: swap a model by its name, move one by its menu.
 	await browser.size(DESKTOP);
-	await sleep(1000);
-	const click = async (find: string) => {
-		const at = (await browser.evaluate(
-			`(()=>{const e=${find};if(!e)return null;e.scrollIntoView({block:"center"});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`,
-		)) as { x: number; y: number } | null;
-		assert.ok(at, `nothing to press: ${find}\n${await browser.evaluate("document.body.innerText")}`);
-		for (const type of ["mousePressed", "mouseReleased"])
-			await browser.call("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
-		await sleep(1500);
-	};
+	await page.open(settings);
+	await waitFor("Public address");
+	await press("Model provider");
+	await press("Sub Maxxer");
+	await waitFor("Next request");
 	const deep = `document.querySelector("[data-maxxer-choice=deep]")`;
+	const reads = async (expected: RegExp) => {
+		for (const end = Date.now() + 15_000; Date.now() < end; await sleep(200))
+			if (expected.test((await browser.evaluate(`${deep}.innerText.replace(/\\s+/g," ")`)) as string)) return;
+		assert.fail(`Deep's order: ${await browser.evaluate(`${deep}.innerText`)}`);
+	};
+	await reads(/Claude Opus.*GPT-6\.3 Astra.*DeepSeek/);
 	await click(`${deep}.querySelector("button")`);
-	await browser.screenshot(join(OUT!, "settings-pick.png"));
 	await click(
 		`[...document.querySelectorAll("[role=option],[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox]")].find(e=>e.innerText.trim().startsWith("Claude Sonnet"))`,
 	);
-	const names = `[...${deep}.querySelectorAll("[data-providers-model-trigger], [data-providers-picker] button")].map(e=>e.innerText).join("|")`;
-	const order = async (expected: RegExp) => {
-		for (const end = Date.now() + 15_000; Date.now() < end; await sleep(200))
-			if (expected.test((await browser.evaluate(`${deep}.innerText.replace(/\\s+/g," ")`)) as string)) return;
-		assert.fail(`Deep's order: ${await browser.evaluate(names)} ${await browser.evaluate(`${deep}.innerText`)}`);
-	};
-	await order(/Claude Sonnet.*DeepSeek Flash/);
+	await reads(/Claude Sonnet.*GPT-6\.3 Astra.*DeepSeek/);
 	await click(`${deep}.querySelector("[data-maxxer-move='0']")`);
-	await browser.screenshot(join(OUT!, "settings-move.png"));
 	await click(`[...document.querySelectorAll("[role=menuitem]")].find(e=>e.innerText.trim()==="Move down")`);
-	await order(/DeepSeek Flash.*Claude Sonnet/);
-	await page.open(path);
-	await waitFor("two lemons");
-	await browser.size(PHONE);
-	await sleep(1500);
-	await browser.screenshot(join(OUT!, "phone.png"));
+	await reads(/GPT-6\.3 Astra.*Claude Sonnet.*DeepSeek/);
 });
