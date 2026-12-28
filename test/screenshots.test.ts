@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 // Screenshots of the line a conversation shows, in a throwaway Pi with a stand-in model service.
 // MAXXER_SHOTS=<folder> CHROMIUM_BIN=<chrome> node --import @earendil-works/pi-roam/v1/testing/register \
 // --test test/screenshots.test.ts
-import { cp, mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -150,12 +150,6 @@ it("shows which model answers, and why it changed", { skip: OUT === undefined, t
 	await waitFor("Sub Maxxer is using Claude Sonnet 5.6.");
 	// The model menu's entry names the model Sub Maxxer would use now.
 	await waitFor(/Everyday · Claude Sonnet 5\.6\s*\(Sub Maxxer\)/);
-	limited = true;
-	await say("Make me the shopping list.", "two lemons");
-	await waitFor("Claude Sonnet 5.6 is used up until");
-	await waitFor(/Everyday · GPT-6\.2 Sol\s*\(Sub Maxxer\)/);
-	await sleep(1000);
-	await browser.screenshot(join(OUT!, "desktop.png"));
 	const click = async (find: string) => {
 		const at = (await browser.evaluate(
 			`(()=>{const e=${find};if(!e)return null;e.scrollIntoView({block:"center"});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`,
@@ -165,11 +159,22 @@ it("shows which model answers, and why it changed", { skip: OUT === undefined, t
 			await browser.call("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
 		await sleep(1500);
 	};
-	// The model menu: the two choices.
+	// The picture that says what this is: the model menu, cut to itself, with the two choices.
 	await click(`document.querySelector("[data-providers-model-trigger]")`);
-	await waitFor("Deep · ");
-	await browser.screenshot(join(OUT!, "model-menu.png"));
+	await waitFor("Deep · Claude Opus");
+	await sleep(500);
+	const clip = (await browser.evaluate(
+		`(()=>{const r=document.querySelector("[role=option]").closest("[role=dialog],[data-side]").getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height}})()`,
+	)) as { x: number; y: number; width: number; height: number };
+	const shot = (await browser.call("Page.captureScreenshot", { clip: { ...clip, scale: 2 } })) as { data: string };
+	await writeFile(join(OUT!, "model-menu.png"), Buffer.from(shot.data, "base64"));
 	await browser.escape();
+	limited = true;
+	await say("Make me the shopping list.", "two lemons");
+	await waitFor("Claude Sonnet 5.6 is used up until");
+	await waitFor(/Everyday · GPT-6\.2 Sol\s*\(Sub Maxxer\)/);
+	await sleep(1000);
+	await browser.screenshot(join(OUT!, "desktop.png"));
 	const press = async (label: string) => {
 		const at = (await browser.evaluate(
 			`(()=>{const e=[...document.querySelectorAll("button,a")].filter(e=>e.getClientRects().length&&(e.getAttribute("aria-label")||e.innerText.trim()).startsWith(${JSON.stringify(label)})).pop();if(!e)return null;e.scrollIntoView({block:"center"});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`,

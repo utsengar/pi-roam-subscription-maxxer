@@ -1,6 +1,6 @@
 {
 	"name": "pi-roam-subscription-maxxer",
-	"version": "0.6.0",
+	"version": "0.6.1",
 	"type": "module",
 	"exports": {
 		"./contract": "./contract.ts"
@@ -27,6 +27,8 @@
 	"keywords": [
 		"pi-roam-plugin"
 	],
+	"homepage": "https://github.com/utsengar/pi-roam-subscription-maxxer#readme",
+	"bugs": "https://github.com/utsengar/pi-roam-subscription-maxxer/issues",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/utsengar/pi-roam-subscription-maxxer.git"

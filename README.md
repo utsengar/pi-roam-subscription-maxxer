@@ -1,12 +1,16 @@
 # Sub Maxxer
 
-Get more out of the AI subscriptions you already pay for. Sub Maxxer is a [Pi Roam](https://pi.dev) plugin: your
-conversations use your subscriptions first, move to the next model when a limit is reached, and say which model
-answered and why.
+**Use the AI subscriptions you already pay for first. When one hits its limit, keep going on the next model.**
 
-![A conversation that moved from Claude to GPT when the Claude limit was reached, and says so](docs/screenshots/desktop.png)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Pi Roam plugin](https://img.shields.io/badge/Pi%20Roam-plugin-2a6580.svg)](https://github.com/earendil-works/pi/tree/main/apps/roam)
+[![Pi Roam 1.12+](https://img.shields.io/badge/Pi%20Roam-1.12%2B-555555.svg)](#set-it-up)
 
-*Screenshots are of a throwaway Pi with stand-in model services.*
+<img src="docs/screenshots/model-menu.png" alt="Pi Roam's model menu with two Sub Maxxer choices: Deep, on Claude Opus, and Everyday, on Claude Sonnet" width="420">
+
+Sub Maxxer is a [Pi Roam](https://pi.dev) plugin that adds two models to the model menu, **Everyday** and **Deep**.
+Choose one and keep working: each request goes to the first model in your order that has quota left, and the
+conversation says when that changes and why.
 
 > Early and experimental. See [what has been tested](#what-has-been-tested).
 
@@ -18,8 +22,6 @@ answered and why.
 | **Deep** | Hard problems | Claude Opus → GPT Astra → DeepSeek on OpenRouter |
 
 Each has its own order, which you set. Put a pay-per-use model last: it is only used when the ones before it can't.
-
-<img src="docs/screenshots/model-menu.png" alt="The model menu with the Everyday and Deep choices" width="720">
 
 ## Set it up
 
@@ -53,12 +55,16 @@ up and until when, and what else is connected.
 
 ## See what it is doing
 
+![A conversation that moved from Claude to GPT when the Claude limit was reached, and says so](docs/screenshots/desktop.png)
+
 - The model menu names the model a request would go to now: `Everyday · GPT-6.2 Sol (Sub Maxxer)`.
 - When the model changes, a line in the conversation says which and why. The model never reads that line.
 - Ask "maxxer status" for percent used, reset times and which model answered last.
 - To try a switch without reaching a limit, say "pretend the first quota is used up for 3 minutes".
 
 <img src="docs/screenshots/phone.png" alt="The same conversation on a phone" width="320">
+
+*Screenshots are of a throwaway Pi with stand-in model services.*
 
 ## How it works
 
@@ -97,7 +103,7 @@ Claude and ChatGPT subscriptions and OpenRouter, on Pi Roam 1.12.
 
 ## Future ideas
 
-Not built yet. Issues and pull requests are welcome.
+Not built yet. Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 - **Add your own policy.** Define your own choices beside Everyday and Deep, each with your own order: best result,
   squeeze the subscriptions, cheapest, OpenRouter only.

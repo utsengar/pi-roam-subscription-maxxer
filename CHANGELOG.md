@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.6.1]
+
+- README leads with the model menu. Contributing and security notes.
+
 ## [0.6.0]
 
 - Ready for others to use: new README and screenshots, and Pi Roam 1.12 or newer is needed.
