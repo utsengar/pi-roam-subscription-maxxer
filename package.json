@@ -22,7 +22,7 @@
 		"check": "tsc -p . && biome check --error-on-warnings . && pi-roam plugin check .",
 		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"test/*.test.ts\""
 	},
-	"description": "Sub Maxxer: a Pi Roam plugin that uses your AI subscriptions first, then a paid model, and says which and why",
+	"description": "Cycle through your Claude and ChatGPT subscriptions in Pi Roam to get the most out of both",
 	"license": "MIT",
 	"keywords": [
 		"pi-roam-plugin"

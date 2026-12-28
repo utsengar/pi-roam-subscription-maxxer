@@ -1,7 +1,9 @@
 # Sub Maxxer
 
-Hit your Claude limit? Keep working. Sub Maxxer uses the AI subscriptions you already pay for first, then moves to
-the next model.
+### Cycle through your Claude and ChatGPT subscriptions to get the most out of both
+
+Sub Maxxer uses Claude until you hit its limit, switches to ChatGPT, and goes back when Claude resets. Your
+conversation carries on.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Pi Roam plugin](https://img.shields.io/badge/Pi%20Roam-plugin-2a6580.svg)](https://github.com/earendil-works/pi/tree/main/apps/roam)
