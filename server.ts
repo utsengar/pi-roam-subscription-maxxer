@@ -1,7 +1,6 @@
 // Sub Maxxer's provider on the server, and the rule, limits and usage every session shares.
 import {
 	allow,
-	arr,
 	constant,
 	defineFacet,
 	deny,
@@ -19,12 +18,11 @@ import {
 	AUTO_MODEL,
 	AUTO_PROVIDER,
 	AutoKind,
-	LimitSchema,
-	RungSchema,
+	type Setup,
+	SetupSchema,
 	type State,
 	StateSchema,
 	Switching,
-	UsageSchema,
 } from "./contract.ts";
 import { autoName } from "./ladder.ts";
 import { maxxerPlugin } from "./plugin.ts";
@@ -42,16 +40,13 @@ const usageRows = (rows: unknown): State["usage"] =>
 		return { blockedUntil: 0, ...rest };
 	}) as State["usage"];
 
-const HeadSchema = obj({ ladder: arr(RungSchema), limits: arr(LimitSchema), usage: arr(UsageSchema) });
-type Head = { ladder: State["ladder"]; limits: State["limits"]; usage: State["usage"] };
-
 const Store = maxxerPlugin.local("store", {
 	version: 1,
 	params: {},
 	members: {
 		read: method(obj({}), StateSchema),
 		/** Only what the menu's name is worked out from: the rule, what ran out, how full it is. */
-		head: HeadSchema,
+		head: SetupSchema,
 		change: method(obj({ name: str(), id: str(), item: str() })),
 	},
 });
@@ -100,7 +95,9 @@ export default defineFacet((host, self) => {
 		implement: ({ thing, self: object }) => {
 			first(thing);
 			const promptCache = PromptCacheValue.at(object, thing);
+			const store = object.get(Store, {});
 			return {
+				setup: () => store.head,
 				info: constant({
 					providerType: AUTO_PROVIDER,
 					providerName: "Sub Maxxer",
@@ -154,7 +151,7 @@ export default defineFacet((host, self) => {
 				),
 			head: object.derive([all], ([rows]) => {
 				const get = (name: string) => JSON.parse(rows.find((row) => row.name === name)?.value ?? "[]");
-				return { ladder: get("ladder"), limits: get("limits"), usage: usageRows(get("usage")) } as Head;
+				return { ladder: get("ladder"), limits: get("limits"), usage: usageRows(get("usage")) } as Setup;
 			}),
 			// `id` `""`: `item` is the whole value. Else the entry of that pool is replaced by `item`.
 			change: ({ name, id, item }, ctx) =>

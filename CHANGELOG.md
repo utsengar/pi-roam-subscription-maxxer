@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.4.0]
+
+- Sub Maxxer has a Settings page (Global Settings, Model provider, Sub Maxxer): the order of use, which entry the next
+  request goes to, how full each quota is, and the connected providers that are not in the order.
+
 ## [0.3.3]
 
 - A `usage` row written before 0.3.2 is read as it is, instead of failing the check that reads them.

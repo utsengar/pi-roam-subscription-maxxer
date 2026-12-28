@@ -1,16 +1,8 @@
 // Sub Maxxer's model provider kind, and what a session's worker asks the server: the rule, what ran out, how full it is.
-import { arr, int, method, obj, opt, Server, SessionId, type Static, str } from "@earendil-works/pi-roam/v1";
+import { arr, int, method, obj, opt, Server, SessionId, type Static, str, viewer } from "@earendil-works/pi-roam/v1";
 import { type ModelId, ModelProvider, type ProviderTypeId } from "@earendil-works/pi-roam/v1/providers";
+import { messages } from "./messages.ts";
 import { maxxerPlugin } from "./plugin.ts";
-
-/** The provider of the "Sub Maxxer" model, one per Pi. A request of it goes to a real model chosen at that moment. */
-export const AutoKind = maxxerPlugin.thing("auto", {
-	implements: ModelProvider,
-	version: 1,
-	seed: { name: "Sub Maxxer", input: {} },
-	input: obj({}),
-	ticks: {},
-});
 
 export const AUTO_PROVIDER = "auto" as ProviderTypeId;
 
@@ -56,6 +48,20 @@ export const UsageSchema = obj({
 	/** Until when the service refuses this pool (`0`: it doesn't). A reading older than its reset refuses nothing. */
 	blockedUntil: int({ min: 0 }),
 	readAt: int({ min: 0 }),
+});
+
+/** What the Settings part shows: the rule, what ran out, how full each quota is. */
+export const SetupSchema = obj({ ladder: arr(RungSchema), limits: arr(LimitSchema), usage: arr(UsageSchema) });
+export type Setup = Static<typeof SetupSchema>;
+
+/** The provider of the "Sub Maxxer" model, one per Pi. A request of it goes to a real model chosen at that moment. */
+export const AutoKind = maxxerPlugin.thing("auto", {
+	implements: ModelProvider,
+	version: 1,
+	seed: { name: "Sub Maxxer", input: {} },
+	input: obj({}),
+	state: { setup: SetupSchema },
+	ticks: { rule: { label: messages.message("tickRule"), gives: ["setup"], atLeast: viewer } },
 });
 
 /** The model that last answered a conversation (`pool` is its key), and why earlier entries were passed over. */

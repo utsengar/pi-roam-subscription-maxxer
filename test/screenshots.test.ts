@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 // Screenshots of the line a conversation shows, in a throwaway Pi with a stand-in model service.
 // MAXXER_SHOTS=<folder> CHROMIUM_BIN=<chrome> node --import @earendil-works/pi-roam/v1/testing/register \
 // --test test/screenshots.test.ts
@@ -90,6 +91,7 @@ it("shows which model answers, and why it changed", { skip: OUT === undefined, t
 		const things = await ctx.get(Things, {});
 		const pi = await things.pi({}, ctx);
 		const { thing } = await makeThing(things, FauxModelProvider, { workspace: pi, name: "Demo", input: {}, by }, ctx);
+		await makeThing(things, FauxModelProvider, { workspace: pi, name: "Spare", input: {}, by }, ctx);
 		const input = { model: { provider: thing, model: "claude", thinking: "off" }, location: null };
 		const made = await makeWorkspace(
 			things,
@@ -132,6 +134,36 @@ it("shows which model answers, and why it changed", { skip: OUT === undefined, t
 	await waitFor(/DeepSeek Flash\s*\(Sub Maxxer\)/);
 	await sleep(1000);
 	await browser.screenshot(join(OUT!, "desktop.png"));
+	// The Settings part: the order, the entry the next request goes to, and what is connected beside it.
+	const press = async (label: string) => {
+		const at = (await browser.evaluate(
+			`(()=>{const e=[...document.querySelectorAll("button,a")].filter(e=>e.getClientRects().length&&(e.getAttribute("aria-label")||e.innerText.trim()).startsWith(${JSON.stringify(label)})).pop();if(!e)return null;e.scrollIntoView({block:"center"});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`,
+		)) as { x: number; y: number } | null;
+		assert.ok(
+			at,
+			`nothing to press: ${label}\n${await browser.evaluate(`location.pathname+" "+document.body.innerText+[...document.querySelectorAll("button,a")].map(e=>e.getAttribute("aria-label")||e.innerText).join("/")`)}`,
+		);
+		for (const type of ["mousePressed", "mouseReleased"])
+			await browser.call("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
+		await sleep(1500);
+	};
+	await page.open(path.replace(/[^/]+$/, "-/~settings"));
+	await waitFor("Public address");
+	await press("Model provider");
+	await press("Sub Maxxer");
+	await waitFor("Order of use");
+	await waitFor("Next request");
+	await waitFor("Used up until");
+	await waitFor("Spare");
+	await waitFor("Connected, not in the order");
+	await sleep(1000);
+	await browser.screenshot(join(OUT!, "settings.png"));
+	await browser.size(PHONE);
+	await sleep(1000);
+	await browser.screenshot(join(OUT!, "settings-phone.png"));
+	await browser.size(DESKTOP);
+	await page.open(path);
+	await waitFor("two lemons");
 	await browser.size(PHONE);
 	await sleep(1500);
 	await browser.screenshot(join(OUT!, "phone.png"));

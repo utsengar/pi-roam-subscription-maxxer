@@ -41,6 +41,8 @@ without reaching a limit, say "pretend the first quota is used up for 3 minutes"
 - A request asks for at most 32k output tokens. A service that refuses it for what it would cost ("requires more
   credits, or fewer max_tokens", as OpenRouter does) is asked again for half as much, on the same model; the pool is
   not marked used up.
+- **Global Settings → Model provider → Sub Maxxer** shows the order, which entry the next request goes to, how full
+  each quota is and what else is connected.
 - Claude's replies say how full its 5-hour and weekly windows are. A full one is passed over until it resets, and a
   window the service refused for until that window's own reset (a reading whose reset has passed blocks nothing). An
   entry can leave earlier with `switchAt` (a percentage).

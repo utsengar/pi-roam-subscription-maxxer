@@ -7,3 +7,17 @@
 	text-align: center;
 	text-wrap: balance;
 }
+
+/* Settings: an entry's place in the order, and the one the next request goes to. */
+.place {
+	font: var(--semantic-typography-ui-secondary);
+	font-variant-numeric: tabular-nums;
+	color: var(--semantic-color-text-secondary);
+}
+
+.next {
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: 600;
+	color: var(--semantic-color-text-link);
+	white-space: nowrap;
+}
