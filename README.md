@@ -41,6 +41,9 @@ without reaching a limit, say "pretend the first quota is used up for 3 minutes"
 - A request asks for at most 32k output tokens. A service that refuses it for what it would cost ("requires more
   credits, or fewer max_tokens", as OpenRouter does) is asked again for half as much, on the same model; the pool is
   not marked used up.
+- The model menu has two choices, **Everyday** and **Deep**, each with its own order. Set Deep's with "Set Sub Maxxer
+  Deep: …".
+- On its settings page, press a model's name to swap it, or its ⋯ to move it up or down.
 - **Global Settings → Model provider → Sub Maxxer** shows the order, which entry the next request goes to, how full
   each quota is and what else is connected.
 - Claude's replies say how full its 5-hour and weekly windows are. A full one is passed over until it resets, and a

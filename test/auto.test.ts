@@ -5,7 +5,7 @@ import { createServer, type Server } from "node:http";
 import { after, before, it } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { type Api, type Model, openAICompletionsApi, type Provider } from "@earendil-works/pi-roam/v1/worker";
-import { AUTO_MODEL } from "../contract.ts";
+import { AUTO_MODEL, DEEP_MODEL } from "../contract.ts";
 import type { Limit } from "../ladder.ts";
 import { type Routing, router } from "../router.ts";
 import type { Usage } from "../usage.ts";
@@ -95,7 +95,12 @@ function auto(
 	const usage = new Map<string, Usage>();
 	const went: { model: string; skipped: readonly { model: string }[] }[] = [];
 	const routing: Routing = {
-		read: async () => ({ ladder, limits: [...limits.values()], usage: [...usage.values()] }),
+		read: async () => ({
+			ladder,
+			deep: [...ladder].reverse(),
+			limits: [...limits.values()],
+			usage: [...usage.values()],
+		}),
 		setLimit: async (limit) => limits.set(limit.pool, limit),
 		setUsage: async (each) => usage.set(each.pool, each),
 		went: (_answer, model, skipped) => {
@@ -118,13 +123,13 @@ function auto(
 		},
 	};
 	const provider = router(() => routing);
-	const ask = async (signal?: AbortSignal) => {
+	const ask = async (signal?: AbortSignal, model = AUTO_MODEL) => {
 		asked.length = 0;
 		const context = { messages: [{ role: "user", content: "Go.", timestamp: 0 }] } as unknown as Parameters<
 			Provider["streamSimple"]
 		>[1];
 		const answer = await provider
-			.streamSimple(AUTO_MODEL as unknown as Model<Api>, context, signal ? { signal } : {})
+			.streamSimple(model as unknown as Model<Api>, context, signal ? { signal } : {})
 			.result();
 		const text = answer.content.map((part) => (part.type === "text" ? part.text : "")).join("");
 		return { text, error: answer.errorMessage, asked: [...asked] };
@@ -136,6 +141,12 @@ it("sends to the first entry", async () => {
 	refusing = "";
 	used = "0.10";
 	assert.deepEqual((await auto().ask()).asked, ["plan"]);
+});
+
+it("follows Deep's own order when Deep is the model chosen", async () => {
+	refusing = "";
+	used = "0.10";
+	assert.deepEqual((await auto().ask(undefined, DEEP_MODEL)).asked, ["cheap"]);
 });
 
 it("asks for less output rather than calling a pool used up, when the request is too big to pay for", async () => {

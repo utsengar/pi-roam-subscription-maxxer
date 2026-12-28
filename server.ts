@@ -18,6 +18,9 @@ import {
 	AUTO_MODEL,
 	AUTO_PROVIDER,
 	AutoKind,
+	CHOICES,
+	type Choice,
+	DEEP_MODEL,
 	type Setup,
 	SetupSchema,
 	type State,
@@ -59,17 +62,21 @@ const PromptCacheValue = maxxerPlugin.thingValue(AutoKind, "prompt-cache", {
 
 const Rows = maxxerPlugin.local("model-rows", { version: 1, params: {}, members: { rows: ModelRows } });
 
-const INFOS = [
-	{
-		model: AUTO_MODEL.id,
-		name: AUTO_MODEL.name,
-		reasoning: AUTO_MODEL.reasoning,
-		// Pi 1.12 lists a model's thinking levels; 1.10 has no such field.
-		thinkingLevels: ["off" as const, "minimal" as const, "low" as const, "medium" as const, "high" as const],
-		contextWindow: AUTO_MODEL.contextWindow,
-		cost: AUTO_MODEL.cost,
-	},
-];
+/** Where a choice's order is kept in `Values`. */
+const ROW: Readonly<Record<Choice, string>> = { everyday: "ladder", deep: "deep" };
+
+const MODELS = [
+	{ choice: "everyday", model: AUTO_MODEL },
+	{ choice: "deep", model: DEEP_MODEL },
+] as const;
+
+const INFO = {
+	reasoning: AUTO_MODEL.reasoning,
+	// Pi 1.12 lists a model's thinking levels; 1.10 has no such field.
+	thinkingLevels: ["off" as const, "minimal" as const, "low" as const, "medium" as const, "high" as const],
+	contextWindow: AUTO_MODEL.contextWindow,
+	cost: AUTO_MODEL.cost,
+};
 
 export default defineFacet((host, self) => {
 	// Installs from before 0.3.0 still name the provider thing Auto; its seed is Sub Maxxer now.
@@ -85,9 +92,13 @@ export default defineFacet((host, self) => {
 		});
 		// The menu's name follows the rule and the limits: the model a request now would go to.
 		const store = object.get(Store, {});
-		const infos = object.derive([store.head], ([head]) => [
-			{ ...INFOS[0], name: autoName(head.ladder, head.limits, head.usage, Date.now(), "Not set up") },
-		]);
+		const infos = object.derive([store.head], ([head]) =>
+			MODELS.map(({ choice, model }) => {
+				const ladder = choice === "deep" ? head.deep : head.ladder;
+				const next = autoName(ladder, head.limits, head.usage, Date.now(), "Not set up");
+				return { ...INFO, model: model.id, name: `${CHOICES[choice]} · ${next}` };
+			}),
+		);
 		return { rows: modelRows(object, infos) };
 	});
 	thingServer(host, AutoKind, {
@@ -98,6 +109,28 @@ export default defineFacet((host, self) => {
 			const store = object.get(Store, {});
 			return {
 				setup: () => store.head,
+				move: async ({ choice, from, to }, ctx) => {
+					const state = await store.read({}, ctx);
+					const next = [...(choice === "deep" ? state.deep : state.ladder)];
+					if (from >= next.length || to >= next.length)
+						throw invalid("args", "subscription-maxxer: the order has no such place");
+					next.splice(to, 0, ...next.splice(from, 1));
+					await store.change({ name: ROW[choice], id: "", item: JSON.stringify(next) }, ctx);
+					return null;
+				},
+				setSlot: async ({ choice, at, provider, model, name }, ctx) => {
+					const state = await store.read({}, ctx);
+					const ladder = choice === "deep" ? state.deep : state.ladder;
+					const before = ladder[at];
+					if (before === undefined) throw invalid("args", "subscription-maxxer: the order has no such place");
+					if (provider === thing) throw invalid("args", "subscription-maxxer: Sub Maxxer can't send to itself");
+					// A pool named for another provider's quota doesn't carry over.
+					const { pool, ...rest } = before;
+					const kept = before.provider === provider && pool !== undefined ? { pool } : {};
+					const next = ladder.map((rung, i) => (i === at ? { ...rest, ...kept, provider, model, name } : rung));
+					await store.change({ name: ROW[choice], id: "", item: JSON.stringify(next) }, ctx);
+					return null;
+				},
 				info: constant({
 					providerType: AUTO_PROVIDER,
 					providerName: "Sub Maxxer",
@@ -123,7 +156,7 @@ export default defineFacet((host, self) => {
 	self.contribute(ModelDefinitions, [
 		{
 			kind: AutoKind.name,
-			definition: async (_thing, model) => (model === AUTO_MODEL.id ? AUTO_MODEL : undefined),
+			definition: async (_thing, id) => MODELS.find(({ model }) => model.id === id)?.model,
 		},
 	]);
 
@@ -143,6 +176,7 @@ export default defineFacet((host, self) => {
 					async (tx) =>
 						({
 							ladder: await list(tx, "ladder"),
+							deep: await list(tx, "deep"),
 							limits: await list(tx, "limits"),
 							usage: usageRows(await list(tx, "usage")),
 							last: await list(tx, "last"),
@@ -151,7 +185,12 @@ export default defineFacet((host, self) => {
 				),
 			head: object.derive([all], ([rows]) => {
 				const get = (name: string) => JSON.parse(rows.find((row) => row.name === name)?.value ?? "[]");
-				return { ladder: get("ladder"), limits: get("limits"), usage: usageRows(get("usage")) } as Setup;
+				return {
+					ladder: get("ladder"),
+					deep: get("deep"),
+					limits: get("limits"),
+					usage: usageRows(get("usage")),
+				} as Setup;
 			}),
 			// `id` `""`: `item` is the whole value. Else the entry of that pool is replaced by `item`.
 			change: ({ name, id, item }, ctx) =>
@@ -176,7 +215,7 @@ export default defineFacet((host, self) => {
 				store.change({ name, id, item: JSON.stringify(value) }, ctx);
 			return {
 				read: (_args, ctx) => store.read({}, ctx),
-				setLadder: ({ ladder }, ctx) => change("ladder", "", ladder, ctx),
+				setLadder: ({ choice, ladder }, ctx) => change(ROW[choice], "", ladder, ctx),
 				setLimit: (limit, ctx) => change("limits", limit.pool, limit, ctx),
 				clearLimits: (_args, ctx) => change("limits", "", [], ctx),
 				setUsage: (usage, ctx) => change("usage", usage.pool, usage, ctx),

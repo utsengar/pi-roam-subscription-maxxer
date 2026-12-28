@@ -23,6 +23,7 @@ const textOf = (message: Message) =>
 	typeof message.content === "string" ? message.content : message.content.map((part) => part.text ?? "").join("");
 
 const SET = `const { auto } = await tools.maxxer__set_auto({ models: [{ provider: "Demo", model: "claude", pool: "claude" }, { provider: "Demo", model: "deepseek", pool: "deepseek" }] });
+await tools.maxxer__set_auto({ choice: "deep", models: [{ provider: "Demo", model: "opus", pool: "claude" }, { provider: "Demo", model: "deepseek", pool: "deepseek" }] });
 await tools.pi__sessions__session__configure({ model: { ...auto, thinking: "off" } });`;
 
 const service = createServer((request, response) => {
@@ -127,11 +128,11 @@ it("shows which model answers, and why it changed", { skip: OUT === undefined, t
 	await say("What can I cook for dinner?", "Lemon chickpea pasta");
 	await waitFor("Sub Maxxer is using Claude Sonnet.");
 	// The model menu's entry names the model Sub Maxxer would use now.
-	await waitFor(/Claude Sonnet\s*\(Sub Maxxer\)/);
+	await waitFor(/Everyday · Claude Sonnet\s*\(Sub Maxxer\)/);
 	limited = true;
 	await say("Make me the shopping list.", "two lemons");
 	await waitFor("Claude Sonnet is used up until");
-	await waitFor(/DeepSeek Flash\s*\(Sub Maxxer\)/);
+	await waitFor(/Everyday · DeepSeek Flash\s*\(Sub Maxxer\)/);
 	await sleep(1000);
 	await browser.screenshot(join(OUT!, "desktop.png"));
 	// The Settings part: the order, the entry the next request goes to, and what is connected beside it.
@@ -151,7 +152,7 @@ it("shows which model answers, and why it changed", { skip: OUT === undefined, t
 	await waitFor("Public address");
 	await press("Model provider");
 	await press("Sub Maxxer");
-	await waitFor("Order of use");
+	await waitFor("Pick Everyday or Deep");
 	await waitFor("Next request");
 	await waitFor("Used up until");
 	await waitFor("Spare");
@@ -161,7 +162,35 @@ it("shows which model answers, and why it changed", { skip: OUT === undefined, t
 	await browser.size(PHONE);
 	await sleep(1000);
 	await browser.screenshot(join(OUT!, "settings-phone.png"));
+	// Swap Deep's first model from the page: its row's picker.
 	await browser.size(DESKTOP);
+	await sleep(1000);
+	const click = async (find: string) => {
+		const at = (await browser.evaluate(
+			`(()=>{const e=${find};if(!e)return null;e.scrollIntoView({block:"center"});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`,
+		)) as { x: number; y: number } | null;
+		assert.ok(at, `nothing to press: ${find}\n${await browser.evaluate("document.body.innerText")}`);
+		for (const type of ["mousePressed", "mouseReleased"])
+			await browser.call("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
+		await sleep(1500);
+	};
+	const deep = `document.querySelector("[data-maxxer-choice=deep]")`;
+	await click(`${deep}.querySelector("button")`);
+	await browser.screenshot(join(OUT!, "settings-pick.png"));
+	await click(
+		`[...document.querySelectorAll("[role=option],[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox]")].find(e=>e.innerText.trim().startsWith("Claude Sonnet"))`,
+	);
+	const names = `[...${deep}.querySelectorAll("[data-providers-model-trigger], [data-providers-picker] button")].map(e=>e.innerText).join("|")`;
+	const order = async (expected: RegExp) => {
+		for (const end = Date.now() + 15_000; Date.now() < end; await sleep(200))
+			if (expected.test((await browser.evaluate(`${deep}.innerText.replace(/\\s+/g," ")`)) as string)) return;
+		assert.fail(`Deep's order: ${await browser.evaluate(names)} ${await browser.evaluate(`${deep}.innerText`)}`);
+	};
+	await order(/Claude Sonnet.*DeepSeek Flash/);
+	await click(`${deep}.querySelector("[data-maxxer-move='0']")`);
+	await browser.screenshot(join(OUT!, "settings-move.png"));
+	await click(`[...document.querySelectorAll("[role=menuitem]")].find(e=>e.innerText.trim()==="Move down")`);
+	await order(/DeepSeek Flash.*Claude Sonnet/);
 	await page.open(path);
 	await waitFor("two lemons");
 	await browser.size(PHONE);

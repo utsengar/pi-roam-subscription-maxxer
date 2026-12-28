@@ -21,3 +21,8 @@
 	color: var(--semantic-color-text-link);
 	white-space: nowrap;
 }
+
+.model {
+	display: flex;
+	margin-inline-start: -8px;
+}

@@ -5,8 +5,10 @@ import {
 	contribute,
 	defineFacet,
 	int,
+	lit,
 	nul,
 	obj,
+	opt,
 	reportError,
 	str,
 	union,
@@ -38,7 +40,7 @@ import {
 	thingHarness,
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { ModelProviderCode } from "@earendil-works/pi-roam/v1/worker/providers";
-import { AUTO_MODEL, AutoKind, ModelEntry, RungSchema, StateSchema, Switching } from "./contract.ts";
+import { AUTO_MODEL, AutoKind, DEEP_MODEL, ModelEntry, RungSchema, StateSchema, Switching } from "./contract.ts";
 import { poolOf, type Rung } from "./ladder.ts";
 import { maxxerPlugin } from "./plugin.ts";
 import { type Routing, router, type Skipped, type Target } from "./router.ts";
@@ -71,7 +73,7 @@ const server = <T>(context: Context, call: (switching: Server, ctx: Context) => 
 const status = defineTool({
 	name: "maxxer__status",
 	description:
-		"Reads Sub Maxxer: its rule (best first), which model the last request went to and why, which quotas are used up and until when, and `left`: per quota and window the percent used, when it resets, and roughly the tokens left (only once it can be told; it is an estimate, say so).",
+		"Reads Sub Maxxer: the order of Everyday (`ladder`) and of Deep (`deep`), best first, which model the last request went to and why, which quotas are used up and until when, and `left`: per quota and window the percent used, when it resets, and roughly the tokens left (only once it can be told; it is an estimate, say so).",
 	parameters: obj({}),
 	structuredOutputSchema: obj({ state: StateSchema, left: arr(LeftSchema) }),
 	replay: "safe",
@@ -182,10 +184,10 @@ export default defineFacet((host) => {
 		const setRule = defineTool({
 			name: "maxxer__set_auto",
 			description:
-				"Sets the rule of the Sub Maxxer model, for every session of this Pi: the models to use, best first (subscriptions, then paid ones). Only when the person asks. `provider` is a provider's id or name and `model` a model id, as pi__providers__model_provider__models answers them. Answers `auto`, the Sub Maxxer model to choose for a conversation or session. `switchAt`: percent of a limit at which to leave an entry (default 100).",
-			parameters: obj({ models: arr(RungSchema) }),
+				"Sets the order of one of Sub Maxxer's two models, Everyday (the default) or Deep, for every session of this Pi: the models to use, best first (subscriptions, then paid ones). Only when the person asks. `provider` is a provider's id or name and `model` a model id, as pi__providers__model_provider__models answers them. Answers `auto`, the model of that choice to set for a conversation or session. `switchAt`: percent of a limit at which to leave an entry (default 100).",
+			parameters: obj({ models: arr(RungSchema), choice: opt(union([lit("everyday"), lit("deep")])) }),
 			structuredOutputSchema: obj({ auto: union([obj({ provider: str(), model: str() }), nul()]) }),
-			execute: async ({ models: list }, _api, context) => {
+			execute: async ({ models: list, choice = "everyday" }, _api, context) => {
 				const offered =
 					(await chord(async (ctx) => {
 						const models = await ctx.get(SessionModels, { workspace: workspace(), agents: "own" });
@@ -206,9 +208,11 @@ export default defineFacet((host) => {
 						);
 					return { ...rung, provider: row.provider, name: info.name };
 				});
-				await server(context, (s, ctx) => s.setLadder({ ladder: found }, ctx));
+				await server(context, (s, ctx) => s.setLadder({ choice, ladder: found }, ctx));
 				const auto = offered.find((row) => row.models.some((each) => each.model === AUTO_MODEL.id));
-				return answered({ auto: auto ? { provider: auto.provider, model: AUTO_MODEL.id } : null });
+				return answered({
+					auto: auto ? { provider: auto.provider, model: (choice === "deep" ? DEEP_MODEL : AUTO_MODEL).id } : null,
+				});
 			},
 		});
 

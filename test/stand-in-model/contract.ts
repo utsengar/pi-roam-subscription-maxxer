@@ -27,6 +27,7 @@ export const FAUX_PROVIDER = "faux" as ProviderTypeId;
 /** Its models' definitions (pi-ai's `Model`, plain JSON): one plain, one reasoning. */
 export const FAUX_MODELS = [
 	["claude", "Claude Sonnet"],
+	["opus", "Claude Opus"],
 	["deepseek", "DeepSeek Flash"],
 ].map(([id, name]) => ({
 	// Its models' ids, made here.

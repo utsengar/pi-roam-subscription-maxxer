@@ -9,7 +9,7 @@ import {
 	type Provider,
 	type SimpleStreamOptions,
 } from "@earendil-works/pi-roam/v1/worker";
-import { AUTO_PROVIDER } from "./contract.ts";
+import { AUTO_PROVIDER, DEEP_MODEL } from "./contract.ts";
 import {
 	busyLimits,
 	firstFree,
@@ -34,7 +34,12 @@ export type Target = {
 
 /** What the router reads and writes of the session. */
 export type Routing = {
-	read(): Promise<{ ladder: readonly Rung[]; limits: readonly (Limit & { pool: string })[]; usage: readonly Usage[] }>;
+	read(): Promise<{
+		ladder: readonly Rung[];
+		deep?: readonly Rung[];
+		limits: readonly (Limit & { pool: string })[];
+		usage: readonly Usage[];
+	}>;
 	setLimit(limit: Limit & { pool: string }): Promise<unknown>;
 	setUsage(usage: Usage): Promise<unknown>;
 	/** Told before the answer is handed on: which model gave it, and which entries were passed over. */
@@ -74,14 +79,16 @@ const SMALLER_TRIES = 3;
 
 async function route(
 	routing: Routing,
+	choice: string,
 	context: Parameters<Provider["streamSimple"]>[1],
 	options: SimpleStreamOptions | undefined,
 	out: AssistantMessageEventStream,
 ): Promise<void> {
-	const state = await routing.read();
+	const read = await routing.read();
+	const state = { ...read, ladder: choice === DEEP_MODEL.id ? (read.deep ?? []) : read.ladder };
 	if (state.ladder.length === 0)
 		throw new Error(
-			'Sub Maxxer has no rule yet. Tell any conversation: "Set Sub Maxxer: Claude first, then a cheap model."',
+			`Sub Maxxer has no rule yet. Tell any conversation: "Set Sub Maxxer ${choice === DEEP_MODEL.id ? "Deep" : "Everyday"}: Claude first, then a cheap model."`,
 		);
 	let limits: Limits = Object.fromEntries(state.limits.map((limit) => [limit.pool, limit]));
 	// The names people know the entries' models by, as far as this request learned them.
@@ -211,7 +218,7 @@ async function route(
 export function router(routing: () => Routing): Provider {
 	const stream: Provider["streamSimple"] = (model, context, options) => {
 		const out = createAssistantMessageEventStream();
-		route(routing(), context, options, out).catch((error: unknown) => {
+		route(routing(), model.id, context, options, out).catch((error: unknown) => {
 			const message = failed(model, error instanceof Error ? error.message : String(error));
 			out.push({ type: "error", reason: "error", error: message });
 			out.end(message);

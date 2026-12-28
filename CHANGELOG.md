@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.0]
+
+- Two choices in the model menu, Everyday and Deep, each with its own order. Conversations already on Sub Maxxer are
+  on Everyday.
+- The Settings page swaps a model (press its name) and moves it up or down (its ⋯ menu).
+
 ## [0.4.0]
 
 - Sub Maxxer has a Settings page (Global Settings, Model provider, Sub Maxxer): the order of use, which entry the next

@@ -1,12 +1,25 @@
 // Sub Maxxer's model provider kind, and what a session's worker asks the server: the rule, what ran out, how full it is.
-import { arr, int, method, obj, opt, Server, SessionId, type Static, str, viewer } from "@earendil-works/pi-roam/v1";
+import {
+	arr,
+	int,
+	lit,
+	method,
+	obj,
+	opt,
+	Server,
+	SessionId,
+	type Static,
+	str,
+	union,
+	viewer,
+} from "@earendil-works/pi-roam/v1";
 import { type ModelId, ModelProvider, type ProviderTypeId } from "@earendil-works/pi-roam/v1/providers";
 import { messages } from "./messages.ts";
 import { maxxerPlugin } from "./plugin.ts";
 
 export const AUTO_PROVIDER = "auto" as ProviderTypeId;
 
-/** Its one model. The window and output are the least the entries behind it are expected to have. */
+/** Its two models, each with an order of its own. The window and output are the least the entries behind it are expected to have. */
 export const AUTO_MODEL = {
 	id: "subscriptions-first" as ModelId,
 	name: "Sub Maxxer",
@@ -19,6 +32,13 @@ export const AUTO_MODEL = {
 	contextWindow: 200_000,
 	maxTokens: 32_000,
 };
+
+/** The second choice. The first keeps its id from when it was the only one. */
+export const DEEP_MODEL = { ...AUTO_MODEL, id: "deep" as ModelId };
+
+export const CHOICES = { everyday: "Everyday", deep: "Deep" } as const;
+export type Choice = keyof typeof CHOICES;
+const ChoiceSchema = union([lit("everyday"), lit("deep")]);
 
 export const RungSchema = obj({
 	provider: str({ min: 1, max: 200 }),
@@ -51,7 +71,12 @@ export const UsageSchema = obj({
 });
 
 /** What the Settings part shows: the rule, what ran out, how full each quota is. */
-export const SetupSchema = obj({ ladder: arr(RungSchema), limits: arr(LimitSchema), usage: arr(UsageSchema) });
+export const SetupSchema = obj({
+	ladder: arr(RungSchema),
+	deep: arr(RungSchema),
+	limits: arr(LimitSchema),
+	usage: arr(UsageSchema),
+});
 export type Setup = Static<typeof SetupSchema>;
 
 /** The provider of the "Sub Maxxer" model, one per Pi. A request of it goes to a real model chosen at that moment. */
@@ -61,14 +86,27 @@ export const AutoKind = maxxerPlugin.thing("auto", {
 	seed: { name: "Sub Maxxer", input: {} },
 	input: obj({}),
 	state: { setup: SetupSchema },
-	ticks: { rule: { label: messages.message("tickRule"), gives: ["setup"], atLeast: viewer } },
+	methods: {
+		/** Puts another model in the place `at` of a choice's order (`name`: the model's, as people read it). */
+		setSlot: method(obj({ choice: ChoiceSchema, at: int({ min: 0 }), provider: str(), model: str(), name: str() })),
+		/** Moves the model in place `from` of a choice's order to place `to`. */
+		move: method(obj({ choice: ChoiceSchema, from: int({ min: 0 }), to: int({ min: 0 }) })),
+	},
+	ticks: {
+		rule: { label: messages.message("tickRule"), gives: ["setup"], atLeast: viewer },
+		// No rung: Admin's.
+		edit: { label: messages.message("tickEdit"), gives: ["rule", "setSlot", "move"] },
+	},
 });
 
 /** The model that last answered a conversation (`pool` is its key), and why earlier entries were passed over. */
 export const LastSchema = obj({ pool: str({ max: 200 }), model: str(), why: str(), at: int({ min: 0 }) });
 
 export const StateSchema = obj({
+	/** Everyday's order. */
 	ladder: arr(RungSchema),
+	/** Deep's order. */
+	deep: arr(RungSchema),
 	limits: arr(LimitSchema),
 	usage: arr(UsageSchema),
 	last: arr(LastSchema),
@@ -77,13 +115,13 @@ export type State = Static<typeof StateSchema>;
 
 /** One rule and one set of limits for the Pi. Session workers only. */
 export const Switching = maxxerPlugin.remote("switching", {
-	version: 1,
+	version: 2,
 	params: {},
 	hostAddress: () => Server(),
 	admission: obj({ session: SessionId }),
 	methods: {
 		read: method(obj({}), StateSchema),
-		setLadder: method(obj({ ladder: arr(RungSchema) })),
+		setLadder: method(obj({ choice: ChoiceSchema, ladder: arr(RungSchema) })),
 		setLimit: method(LimitSchema),
 		clearLimits: method(obj({})),
 		setUsage: method(UsageSchema),
