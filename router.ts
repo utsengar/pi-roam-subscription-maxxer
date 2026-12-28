@@ -65,7 +65,9 @@ async function route(
 ): Promise<void> {
 	const state = await routing.read();
 	if (state.ladder.length === 0)
-		throw new Error('Auto has no rule yet. Tell any conversation: "Set Auto: Claude first, then a cheap model."');
+		throw new Error(
+			'Sub Maxxer has no rule yet. Tell any conversation: "Set Sub Maxxer: Claude first, then a cheap model."',
+		);
 	let limits: Limits = Object.fromEntries(state.limits.map((limit) => [limit.pool, limit]));
 	// The names people know the entries' models by, as far as this request learned them.
 	const names = new Map<Rung, string>();
@@ -97,7 +99,7 @@ async function route(
 				return `${each.model} can't be used here`;
 			});
 			const errors = [...unusable.values()];
-			throw new Error(`Auto has nothing to send to. ${[...why, ...errors].join(". ")}`);
+			throw new Error(`Sub Maxxer has nothing to send to. ${[...why, ...errors].join(". ")}`);
 		}
 		tried.add(rung);
 		const pool = poolOf(rung);
@@ -166,7 +168,7 @@ async function route(
 	}
 }
 
-/** Auto as pi-ai's provider: what Pi calls for each request of the Auto model. */
+/** Sub Maxxer as pi-ai's provider: what Pi calls for each request of its model. */
 export function router(routing: () => Routing): Provider {
 	const stream: Provider["streamSimple"] = (model, context, options) => {
 		const out = createAssistantMessageEventStream();
@@ -179,7 +181,7 @@ export function router(routing: () => Routing): Provider {
 	};
 	return {
 		id: AUTO_PROVIDER,
-		name: "Auto",
+		name: "Sub Maxxer",
 		auth: { apiKey: { name: "none", resolve: async () => ({ auth: {} }) } },
 		getModels: () => [],
 		stream: stream as Provider["stream"],

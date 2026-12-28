@@ -1,4 +1,4 @@
-// In a session's worker: Auto's request code, and the tools that set its rule and say what it did.
+// In a session's worker: Sub Maxxer's request code, and the tools that set its rule and say what it did.
 import {
 	arr,
 	type Context,
@@ -71,7 +71,7 @@ const server = <T>(context: Context, call: (switching: Server, ctx: Context) => 
 const status = defineTool({
 	name: "maxxer__status",
 	description:
-		"Reads Auto: its rule (best first), which model the last request went to and why, which quotas are used up and until when, and `left`: per quota and window the percent used, when it resets, and roughly the tokens left (only once it can be told; it is an estimate, say so).",
+		"Reads Sub Maxxer: its rule (best first), which model the last request went to and why, which quotas are used up and until when, and `left`: per quota and window the percent used, when it resets, and roughly the tokens left (only once it can be told; it is an estimate, say so).",
 	parameters: obj({}),
 	structuredOutputSchema: obj({ state: StateSchema, left: arr(LeftSchema) }),
 	replay: "safe",
@@ -105,7 +105,7 @@ const clear = defineTool({
 const drill = defineTool({
 	name: "maxxer__pretend_used_up",
 	description:
-		"A practice run: Auto treats its first entry's quota as used up for `minutes`, so the next requests go to the next one. Only when the person asks to try the switching.",
+		"A practice run: Sub Maxxer treats its first entry's quota as used up for `minutes`, so the next requests go to the next one. Only when the person asks to try the switching.",
 	parameters: obj({ minutes: int({ min: 1, max: 60 }) }),
 	structuredOutputSchema: obj({}),
 	execute: async ({ minutes }, _api, context) => {
@@ -150,7 +150,7 @@ export default defineFacet((host) => {
 					| undefined;
 				const kind = entry === undefined ? undefined : requests.value.get(entry.kind)?.value;
 				if (found === undefined || ref?.authorize === undefined || kind === undefined)
-					throw new Error(`Auto: this session can't use ${rung.model}`);
+					throw new Error(`Sub Maxxer: this session can't use ${rung.model}`);
 				const { auth, env } = await ref.authorize({}, ctx);
 				const model = found as Model<Api>;
 				// The provider's own request code, as Pi calls it (Codex's too); a model on another API than its
@@ -159,7 +159,7 @@ export default defineFacet((host) => {
 				if (own.getModels().some((each) => each.api === model.api))
 					return { model: { ...model, provider: own.id }, stream: own.streamSimple.bind(own), auth, env };
 				const api = APIS[model.api];
-				if (api === undefined) throw new Error(`Auto can't send to a ${model.api} model: ${rung.model}`);
+				if (api === undefined) throw new Error(`Sub Maxxer can't send to a ${model.api} model: ${rung.model}`);
 				return { model: { ...model, provider: own.id }, stream: api().streamSimple, auth, env };
 			} finally {
 				models.release();
@@ -182,7 +182,7 @@ export default defineFacet((host) => {
 		const setRule = defineTool({
 			name: "maxxer__set_auto",
 			description:
-				"Sets the rule of the Auto model, for every session of this Pi: the models to use, best first (subscriptions, then paid ones). Only when the person asks. `provider` is a provider's id or name and `model` a model id, as pi__providers__model_provider__models answers them. Answers `auto`, the Auto model to choose for a conversation or session. `switchAt`: percent of a limit at which to leave an entry (default 100).",
+				"Sets the rule of the Sub Maxxer model, for every session of this Pi: the models to use, best first (subscriptions, then paid ones). Only when the person asks. `provider` is a provider's id or name and `model` a model id, as pi__providers__model_provider__models answers them. Answers `auto`, the Sub Maxxer model to choose for a conversation or session. `switchAt`: percent of a limit at which to leave an entry (default 100).",
 			parameters: obj({ models: arr(RungSchema) }),
 			structuredOutputSchema: obj({ auto: union([obj({ provider: str(), model: str() }), nul()]) }),
 			execute: async ({ models: list }, _api, context) => {
@@ -196,16 +196,18 @@ export default defineFacet((host) => {
 					const row = offered.find(
 						(row) =>
 							(row.provider === rung.provider || row.name === rung.provider) &&
-							row.name !== "Auto" &&
+							!row.models.some((each) => each.model === AUTO_MODEL.id) &&
 							row.models.some((each) => each.model === rung.model),
 					);
 					const info = row?.models.find((each) => each.model === rung.model);
 					if (row === undefined || info === undefined)
-						throw new Error(`subscription-maxxer: not a model Auto can use: ${rung.provider}/${rung.model}`);
+						throw new Error(
+							`subscription-maxxer: not a model Sub Maxxer can use: ${rung.provider}/${rung.model}`,
+						);
 					return { ...rung, provider: row.provider, name: info.name };
 				});
 				await server(context, (s, ctx) => s.setLadder({ ladder: found }, ctx));
-				const auto = offered.find((row) => row.name === "Auto");
+				const auto = offered.find((row) => row.models.some((each) => each.model === AUTO_MODEL.id));
 				return answered({ auto: auto ? { provider: auto.provider, model: AUTO_MODEL.id } : null });
 			},
 		});

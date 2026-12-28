@@ -43,7 +43,7 @@ it("takes the first entry whose quota is free", () => {
 	assert.equal(firstFree(ladder, limits, 11, () => true)?.model, "a");
 });
 
-it("names Auto in the model menu after the model it would use now", () => {
+it("names Sub Maxxer in the model menu after the model it would use now", () => {
 	const ladder = [
 		{ provider: "plan", model: "claude", name: "Claude Sonnet", pool: "plan" },
 		{ provider: "paid", model: "deepseek", name: "DeepSeek Flash", pool: "paid" },
@@ -56,15 +56,15 @@ it("names Auto in the model menu after the model it would use now", () => {
 			readAt: 0,
 		},
 	];
-	assert.equal(autoName([], [], [], 0, "Auto (no rule)"), "Auto (no rule)");
-	assert.equal(autoName(ladder, [], [], 0, "Auto"), "Auto · Claude Sonnet");
+	assert.equal(autoName([], [], [], 0, "Not set up"), "Not set up");
+	assert.equal(autoName(ladder, [], [], 0, "Not set up"), "Claude Sonnet");
 	// Used up past the switch point: the next entry.
-	assert.equal(autoName(ladder, [], full, 0, "Auto"), "Auto · DeepSeek Flash");
+	assert.equal(autoName(ladder, [], full, 0, "Not set up"), "DeepSeek Flash");
 	// After the reset, back to the first; a refusal's limit works the same.
-	assert.equal(autoName(ladder, [], full, 11 * MIN, "Auto"), "Auto · Claude Sonnet");
+	assert.equal(autoName(ladder, [], full, 11 * MIN, "Not set up"), "Claude Sonnet");
 	assert.equal(
-		autoName(ladder, [{ pool: "plan", until: 10 * MIN, misses: 0 }], [], 0, "Auto"),
-		"Auto · DeepSeek Flash",
+		autoName(ladder, [{ pool: "plan", until: 10 * MIN, misses: 0 }], [], 0, "Not set up"),
+		"DeepSeek Flash",
 	);
 	// Nothing left anywhere.
 	assert.equal(
@@ -73,8 +73,8 @@ it("names Auto in the model menu after the model it would use now", () => {
 			[{ pool: "plan", until: 10 * MIN, misses: 0 }],
 			[],
 			0,
-			"Auto",
+			"Not set up",
 		),
-		"Auto (all used up)",
+		"All used up",
 	);
 });

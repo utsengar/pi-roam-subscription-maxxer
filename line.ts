@@ -1,4 +1,4 @@
-// The words of the line a conversation shows when Auto changes the model.
+// The words of the line a conversation shows when Sub Maxxer changes the model.
 import type { Said } from "./contract.ts";
 
 const when = (at: number, now: number): string => {
@@ -13,6 +13,8 @@ export function lineOf({ model, from, skipped }: Said, now: number): string {
 			until > 0 ? `${model} is used up until ${when(until, now)}.` : `${model} can't be used here.`,
 		)
 		.join(" ");
-	if (why !== "") return `Auto ${from === "" ? "is using" : "switched to"} ${model}. ${why}`;
-	return from === "" ? `Auto is using ${model}.` : `Auto switched from ${from} to ${model}, first in your rule.`;
+	if (why !== "") return `Sub Maxxer ${from === "" ? "is using" : "switched to"} ${model}. ${why}`;
+	return from === ""
+		? `Sub Maxxer is using ${model}.`
+		: `Sub Maxxer switched from ${from} to ${model}, first in your rule.`;
 }

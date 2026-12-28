@@ -1,13 +1,13 @@
-// Auto's model provider kind, and what a session's worker asks the server: the rule, what ran out, how full it is.
+// Sub Maxxer's model provider kind, and what a session's worker asks the server: the rule, what ran out, how full it is.
 import { arr, bool, int, method, obj, opt, Server, SessionId, type Static, str } from "@earendil-works/pi-roam/v1";
 import { type ModelId, ModelProvider, type ProviderTypeId } from "@earendil-works/pi-roam/v1/providers";
 import { maxxerPlugin } from "./plugin.ts";
 
-/** The provider of the "Auto" model, one per Pi. A request of it goes to a real model chosen at that moment. */
+/** The provider of the "Sub Maxxer" model, one per Pi. A request of it goes to a real model chosen at that moment. */
 export const AutoKind = maxxerPlugin.thing("auto", {
 	implements: ModelProvider,
 	version: 1,
-	seed: { name: "Auto", input: {} },
+	seed: { name: "Sub Maxxer", input: {} },
 	input: obj({}),
 	ticks: {},
 });
@@ -17,7 +17,7 @@ export const AUTO_PROVIDER = "auto" as ProviderTypeId;
 /** Its one model. The window and output are the least the entries behind it are expected to have. */
 export const AUTO_MODEL = {
 	id: "subscriptions-first" as ModelId,
-	name: "Auto (subscriptions first)",
+	name: "Sub Maxxer",
 	api: "maxxer-auto",
 	provider: AUTO_PROVIDER,
 	baseUrl: "http://localhost:0",
@@ -32,7 +32,7 @@ export const RungSchema = obj({
 	provider: str({ min: 1, max: 200 }),
 	model: str({ min: 1, max: 200 }),
 	thinking: opt(str({ max: 20 })),
-	/** The model's name as people read it ("Claude Sonnet 5.6"), for the Auto entry in the model menu. */
+	/** The model's name as people read it ("Claude Sonnet 5.6"), for the Sub Maxxer entry in the model menu. */
 	name: opt(str({ max: 200 })),
 	pool: opt(str({ max: 80 })),
 	/** Percent of a window at which the entry is passed over (default 100: use it all). */
@@ -84,7 +84,7 @@ export const Switching = maxxerPlugin.remote("switching", {
 	},
 });
 
-/** What a conversation shows when Auto changes the model: the new one, the one before, and why earlier ones are out. */
+/** What a conversation shows when Sub Maxxer changes the model: the new one, the one before, and why earlier ones are out. */
 export type Said = {
 	model: string;
 	from: string;

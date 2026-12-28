@@ -40,7 +40,7 @@ it("says which model and why", () => {
 	const until = new Date(2026, 11, 27, 21, 40).getTime();
 	assert.match(
 		lineOf({ model: "DeepSeek", from: "Claude", skipped: [{ model: "Claude", until }] }, now),
-		/^Auto switched to DeepSeek\. Claude is used up until 9:40/,
+		/^Sub Maxxer switched to DeepSeek\. Claude is used up until 9:40/,
 	);
-	assert.equal(lineOf({ model: "Claude", from: "", skipped: [] }, now), "Auto is using Claude.");
+	assert.equal(lineOf({ model: "Claude", from: "", skipped: [] }, now), "Sub Maxxer is using Claude.");
 });

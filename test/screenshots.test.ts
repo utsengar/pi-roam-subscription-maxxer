@@ -39,12 +39,12 @@ const service = createServer((request, response) => {
 		const prompt = textOf(messages.findLast((each) => each.role === "user") as Message);
 		let delta: object = { role: "assistant", content: "Got it." };
 		let finish = "stop";
-		if (/Set Auto/.test(prompt)) {
+		if (/Set Sub Maxxer/.test(prompt)) {
 			if (messages.at(-1)?.role === "user") {
 				const call = { name: "codemode", arguments: JSON.stringify({ code: SET }) };
 				delta = { role: "assistant", tool_calls: [{ index: 0, id: "call_1", type: "function", function: call }] };
 				finish = "tool_calls";
-			} else delta = { role: "assistant", content: "Auto is set: Claude first, then DeepSeek." };
+			} else delta = { role: "assistant", content: "Sub Maxxer is set: Claude first, then DeepSeek." };
 		} else if (/dinner/.test(prompt)) delta = { role: "assistant", content: "Lemon chickpea pasta, 20 minutes." };
 		else if (/shopping/.test(prompt))
 			delta = { role: "assistant", content: "Pasta, chickpeas, two lemons, garlic, parsley." };
@@ -100,11 +100,15 @@ it("shows which model answers, and why it changed", { skip: OUT === undefined, t
 		return `/w/${pi}/${made.workspace}`;
 	}, context);
 	await page.open(path);
-	const waitFor = async (text: string) => {
+	const waitFor = async (text: string | RegExp) => {
+		const shown =
+			typeof text === "string"
+				? `document.body.innerText.includes(${JSON.stringify(text)})`
+				: `new RegExp(${JSON.stringify(text.source)}).test(document.body.innerText.replace(/\\s+/g, " "))`;
 		for (const end = Date.now() + 30_000; Date.now() < end; await sleep(200))
-			if (await browser.evaluate(`document.body.innerText.includes(${JSON.stringify(text)})`)) return;
+			if (await browser.evaluate(shown)) return;
 		await browser.screenshot(join(OUT!, "failed.png"));
-		throw new Error(`never shown: ${text}\n${await browser.evaluate("document.body.innerText")}`);
+		throw new Error(`never shown: ${String(text)}\n${await browser.evaluate("document.body.innerText")}`);
 	};
 	const say = async (text: string, answer: string) => {
 		await sleep(1500);
@@ -117,15 +121,15 @@ it("shows which model answers, and why it changed", { skip: OUT === undefined, t
 		await waitFor(answer);
 	};
 	await sleep(3000);
-	await say("Set Auto: Claude first, then DeepSeek.", "Auto is set");
+	await say("Set Sub Maxxer: Claude first, then DeepSeek.", "Sub Maxxer is set");
 	await say("What can I cook for dinner?", "Lemon chickpea pasta");
-	await waitFor("Auto is using Claude Sonnet.");
-	// The model menu's entry says which model Auto is on.
-	await waitFor("Auto · Claude Sonnet");
+	await waitFor("Sub Maxxer is using Claude Sonnet.");
+	// The model menu's entry names the model Sub Maxxer would use now.
+	await waitFor(/Claude Sonnet\s*\(Sub Maxxer\)/);
 	limited = true;
 	await say("Make me the shopping list.", "two lemons");
 	await waitFor("Claude Sonnet is used up until");
-	await waitFor("Auto · DeepSeek Flash");
+	await waitFor(/DeepSeek Flash\s*\(Sub Maxxer\)/);
 	await sleep(1000);
 	await browser.screenshot(join(OUT!, "desktop.png"));
 	await browser.size(PHONE);

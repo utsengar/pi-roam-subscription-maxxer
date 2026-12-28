@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0]
+
+- The model and its provider are called **Sub Maxxer** instead of Auto (which is also an OpenRouter model). The
+  menu entry now reads `Claude Sonnet 5.6 (Sub Maxxer)`: the model a request would go to, with its provider.
+  Installed before 0.3.0? Rename the Auto provider in Things to Sub Maxxer, or install fresh.
+- Conversation lines say `Sub Maxxer switched to ...` / `Sub Maxxer is using ...`.
+
 ## [0.2.0]
 
 - The Auto entry in the model menu names the model a request would go to now ("Auto · Claude Sonnet"), and

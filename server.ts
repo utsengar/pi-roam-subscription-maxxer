@@ -1,7 +1,19 @@
-// Auto's provider on the server, and the rule, limits and usage every session shares.
-import { allow, arr, constant, defineFacet, deny, invalid, method, obj, query, str } from "@earendil-works/pi-roam/v1";
+// Sub Maxxer's provider on the server, and the rule, limits and usage every session shares.
+import {
+	allow,
+	arr,
+	constant,
+	defineFacet,
+	deny,
+	invalid,
+	method,
+	obj,
+	query,
+	str,
+	type ThingId,
+} from "@earendil-works/pi-roam/v1";
 import { DEFAULT_PROMPT_CACHE, type ModelsRefreshedAt, PromptCache } from "@earendil-works/pi-roam/v1/providers";
-import { thingServer } from "@earendil-works/pi-roam/v1/server";
+import { Things, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { ModelDefinitions, ModelRows, modelRows, setPromptCache } from "@earendil-works/pi-roam/v1/server/providers";
 import {
 	AUTO_MODEL,
@@ -55,22 +67,33 @@ const INFOS = [
 ];
 
 export default defineFacet((host, self) => {
+	// Installs from before 0.3.0 still name the provider thing Auto; its seed is Sub Maxxer now.
+	let first: (thing: ThingId) => void = () => {};
+	const seen = new Promise<ThingId>((resolve) => {
+		first = resolve;
+	});
 	host.serve(Rows, (_params, object) => {
+		const things = object.get(Things, {});
+		object.onLive(async (ctx) => {
+			const thing = await seen;
+			if ((await things.nameOf({ thing }, ctx)) === "Auto") await things.rename({ thing, name: "Sub Maxxer" }, ctx);
+		});
 		// The menu's name follows the rule and the limits: the model a request now would go to.
 		const store = object.get(Store, {});
 		const infos = object.derive([store.head], ([head]) => [
-			{ ...INFOS[0], name: autoName(head.ladder, head.limits, head.usage, Date.now(), AUTO_MODEL.name) },
+			{ ...INFOS[0], name: autoName(head.ladder, head.limits, head.usage, Date.now(), "Not set up") },
 		]);
 		return { rows: modelRows(object, infos) };
 	});
 	thingServer(host, AutoKind, {
 		values: [PromptCacheValue],
 		implement: ({ thing, self: object }) => {
+			first(thing);
 			const promptCache = PromptCacheValue.at(object, thing);
 			return {
 				info: constant({
 					providerType: AUTO_PROVIDER,
-					providerName: "Auto",
+					providerName: "Sub Maxxer",
 					method: "api_key" as const,
 					status: "signedIn" as const,
 					catalog: { kind: "listed" as const },
@@ -79,11 +102,11 @@ export default defineFacet((host, self) => {
 				// It signs in to nothing: each request is authorized by the model it goes to.
 				authorize: async () => ({ auth: {} }),
 				signInAgain: async () => {
-					throw invalid("args", "subscription-maxxer: Auto has nothing to sign in to");
+					throw invalid("args", "subscription-maxxer: Sub Maxxer has nothing to sign in to");
 				},
 				modelsRefreshedAt: constant<ModelsRefreshedAt>({ kind: "none" }),
 				refreshModels: async () => {
-					throw invalid("args", "subscription-maxxer: Auto has nothing to refresh");
+					throw invalid("args", "subscription-maxxer: Sub Maxxer has nothing to refresh");
 				},
 				promptCache: promptCache.value,
 				setPromptCache: (change, ctx) => setPromptCache(promptCache, change, ctx),

@@ -1,9 +1,9 @@
 # Subscription Maxxer
 
-A [Pi Roam](https://pi.dev) plugin that adds an **Auto** model. It uses the subscription you already pay for first,
+A [Pi Roam](https://pi.dev) plugin that adds the **Sub Maxxer** model. It uses the subscription you already pay for first,
 moves to another model when a limit is reached, and says in the conversation which model answered and why.
 
-![A conversation saying Auto switched to another model, and why](docs/screenshots/desktop.png)
+![A conversation saying Sub Maxxer switched to another model, and why](docs/screenshots/desktop.png)
 
 <img src="docs/screenshots/phone.png" alt="The same conversation on a phone" width="320">
 
@@ -26,24 +26,25 @@ model service only.
 ## Use
 
 1. Sign in to your model providers in Pi (for example Claude and OpenRouter).
-2. Tell any conversation the order, best first: "Set Auto: Claude Sonnet first, then DeepSeek on OpenRouter."
-3. Choose **Auto** as the model, for a session or as your default for new ones.
+2. Tell any conversation the order, best first: "Set Sub Maxxer: Claude Sonnet first, then DeepSeek on OpenRouter."
+3. In the model menu choose **Sub Maxxer** (it shows the model it would use now, e.g. `Claude Sonnet 5.6
+   (Sub Maxxer)`), for a session or as your default for new ones.
 
 Ask "maxxer status" for the order, percent used, reset times and which model answered last. To try the switch
 without reaching a limit, say "pretend the first quota is used up for 3 minutes".
 
 ## How it works
 
-- You choose Auto once. The real model is picked **at each request**, so new sessions, subagents and agent-started
-  sessions on Auto need nothing else, and nothing has to switch back.
+- You choose Sub Maxxer once. The real model is picked **at each request**, so new sessions, subagents and
+  agent-started sessions on it need nothing else, and nothing has to switch back.
 - A refusal for a usage, rate or credit limit sends the same request on to the next entry.
 - Claude's replies say how full its 5-hour and weekly windows are. A full one is passed over until it resets. An
   entry can leave earlier with `switchAt` (a percentage).
 - Without a reset time it waits 15 minutes, doubling up to 5 hours.
 - An entry you are signed out of is skipped.
 - When the model changes, one line in the conversation says which and why. The model never reads that line. The
-  model menu's Auto entry also names the model a request would go to now ("Auto · Claude Sonnet"), and follows the
-  limits.
+  model menu's Sub Maxxer entry also names the model a request would go to now (`Claude Sonnet 5.6 (Sub Maxxer)`),
+  and follows the limits.
 
 ## Read before you use it
 
@@ -62,7 +63,7 @@ without reaching a limit, say "pretend the first quota is used up for 3 minutes"
 - Conversations on a specific model are left alone.
 - A provider with its own configuration (a custom endpoint, a `models.json` entry, changed model settings) is skipped.
 - One account per provider.
-- Auto assumes a 200k context window.
+- Sub Maxxer assumes a 200k context window.
 - Codex and other providers are untried. OpenRouter reports no usage figures.
 
 ## What it stores

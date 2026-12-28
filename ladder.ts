@@ -74,7 +74,7 @@ export function nextUp(
 	return firstFree(ladder, busyLimits(ladder, limits, usage, now), now, () => true);
 }
 
-/** What the model menu calls the Auto entry: the model a request now would go to, or that none would. */
+/** What the model menu calls the Sub Maxxer entry: the model a request now would go to, or that none would. */
 export function autoName(
 	ladder: readonly Rung[],
 	limits: readonly (Limit & { readonly pool: string })[],
@@ -85,7 +85,7 @@ export function autoName(
 	if (ladder.length === 0) return whenEmpty;
 	const byPool: Limits = Object.fromEntries(limits.map((limit) => [limit.pool, limit]));
 	const rung = nextUp(ladder, byPool, usage, now);
-	return rung === undefined ? "Auto (all used up)" : `Auto · ${rung.name ?? rung.model}`;
+	return rung === undefined ? "All used up" : (rung.name ?? rung.model);
 }
 
 /** The first entry that is available and not used up. */
