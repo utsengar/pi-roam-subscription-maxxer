@@ -1,8 +1,8 @@
 // Sub Maxxer's Settings part: the order of Everyday and of Deep, which entry the next request goes to and how full each quota is, then the
 // connected providers that are not in either. A model is swapped here; the order itself is changed by telling a
 // conversation.
-import { IconButton } from "@earendil-works/elanor-react";
-import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { Button, IconButton } from "@earendil-works/elanor-react";
+import type { Static, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import {
 	Menu,
@@ -16,7 +16,8 @@ import {
 	ValueRow,
 } from "@earendil-works/pi-roam/v1/web";
 import { ModelPicker, useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
-import { type Choice, EVERYDAY_MODEL, type MaxxerKind } from "./contract.ts";
+import { useState } from "react";
+import { type Choice, EVERYDAY_MODEL, type MaxxerKind, type QuotaWindowSchema } from "./contract.ts";
 import { busyLimits, nextUp, poolOf, type Rung } from "./ladder.ts";
 import { messages } from "./messages.ts";
 import styles from "./model-line.module.css";
@@ -38,6 +39,9 @@ export function Settings({ held, readOnly }: ThingSettingsProps<typeof MaxxerKin
 	const { ladder: everyday, deep, limits, usage } = held.data.setup;
 	const edit = readOnly ? undefined : held.can.edit;
 	const action = useAction(held);
+	const quota = readOnly ? undefined : held.can.quota;
+	const quotaAction = useAction(held);
+	const [reading, setReading] = useState<{ windows: Static<typeof QuotaWindowSchema>[]; at: number }>();
 	const now = Date.now();
 	const byPool = Object.fromEntries(limits.map((limit) => [limit.pool, limit]));
 	const when = (at: number) =>
@@ -173,6 +177,46 @@ export function Settings({ held, readOnly }: ThingSettingsProps<typeof MaxxerKin
 								Icon={Blank}
 								label={each.name}
 								description={t("models", each.models.length)}
+							/>
+						))}
+					</RowList>
+				</>
+			)}
+			{quota === undefined ? null : (
+				<>
+					<RowHeading>{t("quotaHeading")}</RowHeading>
+					<RowList>
+						<ValueRow
+							label={reading ? t("quotaChecked", when(reading.at)) : t("quotaManual")}
+							description={quotaAction.error ?? t("quotaHelp")}
+							control={
+								<Button
+									aria-label={t("quotaCheck")}
+									disabled={quotaAction.pending}
+									onClick={() =>
+										void quotaAction.run(async (ctx) => {
+											setReading(undefined);
+											const windows = await quota.checkQuota({}, ctx);
+											setReading({ windows, at: Date.now() });
+										})
+									}
+								>
+									{t("quotaButton")}
+								</Button>
+							}
+						/>
+						{reading?.windows.map((window, index) => (
+							<ValueRow
+								// biome-ignore lint/suspicious/noArrayIndexKey: one reading replaces this snapshot
+								key={index}
+								label={
+									window.minutes === 300
+										? t("fiveHour")
+										: window.minutes === 10080
+											? t("week")
+											: t("quotaMinutes", window.minutes)
+								}
+								description={t("quotaWindow", window.used, when(window.reset))}
 							/>
 						))}
 					</RowList>

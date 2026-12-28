@@ -80,6 +80,12 @@ export const SetupSchema = obj({
 });
 export type Setup = Static<typeof SetupSchema>;
 
+export const QuotaWindowSchema = obj({
+	used: int({ min: 0, max: 100 }),
+	minutes: int({ min: 1 }),
+	reset: int({ min: 1 }),
+});
+
 /**
  * The provider of the two Sub Maxxer models, one per Pi. A request of one goes to a real model chosen at that moment.
  * (`auto` is what the kind was first called; things of it are stored under that name.)
@@ -95,10 +101,12 @@ export const MaxxerKind = maxxerPlugin.thing("auto", {
 		setSlot: method(obj({ choice: ChoiceSchema, at: int({ min: 0 }), provider: str(), model: str(), name: str() })),
 		/** Moves the model in place `from` of a choice's order to place `to`. */
 		move: method(obj({ choice: ChoiceSchema, from: int({ min: 0 }), to: int({ min: 0 }) })),
+		checkQuota: method(obj({}), arr(QuotaWindowSchema)),
 	},
 	ticks: {
 		rule: { label: messages.message("tickRule"), gives: ["setup"], atLeast: viewer },
 		// No rung: Admin's.
+		quota: { label: messages.message("quotaCheck"), gives: ["checkQuota"] },
 		edit: { label: messages.message("tickEdit"), gives: ["rule", "setSlot", "move"] },
 	},
 });

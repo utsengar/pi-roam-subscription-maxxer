@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "utsengar.subscription-maxxer",
-	"version": "0.6.1",
+	"version": "0.7.0",
 	"title": "Pi Roam Subscription Maxxer",
 	"description": "Cycle through your Claude and ChatGPT subscriptions in Pi Roam to get the most out of both"
 }

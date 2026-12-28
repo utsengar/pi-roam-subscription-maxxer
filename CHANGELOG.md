@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.0]
+
+- Check Codex-reported OpenAI usage and reset times from Settings. This is manual and does not affect model routing.
+
 ## [0.6.1]
 
 - README leads with the model menu. Contributing and security notes.

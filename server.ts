@@ -3,6 +3,7 @@ import { allow, constant, defineFacet, deny, invalid, method, obj, query, str } 
 import { DEFAULT_PROMPT_CACHE, type ModelsRefreshedAt, PromptCache } from "@earendil-works/pi-roam/v1/providers";
 import { thingServer } from "@earendil-works/pi-roam/v1/server";
 import { ModelDefinitions, ModelRows, modelRows, setPromptCache } from "@earendil-works/pi-roam/v1/server/providers";
+import { readCodexQuota } from "./codex-quota.ts";
 import {
 	CHOICES,
 	type Choice,
@@ -68,6 +69,7 @@ const INFO = {
 };
 
 export default defineFacet((host, self) => {
+	let checkingQuota: ReturnType<typeof readCodexQuota> | undefined;
 	host.serve(Rows, (_params, object) => {
 		// The menu's name follows the orders and the limits: the model a request now would go to.
 		const store = object.get(Store, {});
@@ -87,6 +89,16 @@ export default defineFacet((host, self) => {
 			const store = object.get(Store, {});
 			return {
 				setup: () => store.head,
+				checkQuota: async () => {
+					try {
+						checkingQuota ??= readCodexQuota().finally(() => {
+							checkingQuota = undefined;
+						});
+						return await checkingQuota;
+					} catch (error) {
+						throw invalid("args", error instanceof Error ? error.message : "Codex quota is unavailable.");
+					}
+				},
 				move: async ({ choice, from, to }, ctx) => {
 					const state = await store.read({}, ctx);
 					const next = [...(choice === "deep" ? state.deep : state.ladder)];

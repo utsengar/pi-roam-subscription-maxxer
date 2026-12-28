@@ -83,6 +83,31 @@ it("shows which model answers, and why it changed", { skip: OUT === undefined, t
 	await mkdir(OUT!, { recursive: true });
 	// A plugin can't lie inside another, so the stand-in model is loaded from a throwaway folder.
 	const home = await mkdtemp(join(tmpdir(), "maxxer-shots-"));
+	// The quota button uses a stand-in Codex executable, never a real sign-in.
+	const oldPath = process.env.PATH;
+	const fakeCodex = join(home, "codex");
+	await writeFile(
+		fakeCodex,
+		`#!/usr/bin/env node
+const readline = require("node:readline");
+readline.createInterface({input:process.stdin}).on("line",(line)=>{
+  const message = JSON.parse(line);
+  if (message.method === "initialize") console.log(JSON.stringify({id:message.id,result:{}}));
+  if (message.method === "account/rateLimits/read") {
+    const resetsAt = Math.floor(Date.now()/1000)+3600;
+    const primary = {usedPercent:74,windowDurationMins:300,resetsAt};
+    const secondary = {usedPercent:12,windowDurationMins:10080,resetsAt};
+    console.log(JSON.stringify({id:message.id,result:{rateLimitsByLimitId:{codex:{primary,secondary}}}}));
+  }
+});
+`,
+		{ mode: 0o700 },
+	);
+	process.env.PATH = `${home}:${oldPath ?? ""}`;
+	t.after(() => {
+		if (oldPath === undefined) delete process.env.PATH;
+		else process.env.PATH = oldPath;
+	});
 	const model = join(home, "stand-in-model");
 	await cp(join(ROOT, "test/stand-in-model"), model, { recursive: true });
 	await symlink(join(ROOT, "node_modules"), join(home, "node_modules"));
@@ -199,6 +224,17 @@ it("shows which model answers, and why it changed", { skip: OUT === undefined, t
 	await browser.size({ ...DESKTOP, ...sheet });
 	await sleep(1500);
 	await browser.screenshot(join(OUT!, "settings.png"));
+	await click(`document.querySelector('button[aria-label="Check quota"]')`);
+	await waitFor("74% used");
+	await waitFor("12% used");
+	await waitFor("Next request");
+	await browser.screenshot(join(OUT!, "quota-preview.png"));
+	await browser.size(PHONE);
+	await browser.evaluate(
+		`document.querySelector("[data-maxxer-settings]").lastElementChild.scrollIntoView({block:"end"})`,
+	);
+	await sleep(500);
+	await browser.screenshot(join(OUT!, "quota-phone-preview.png"));
 	await browser.size(PHONE);
 	await page.open(path);
 	await waitFor("two lemons");
