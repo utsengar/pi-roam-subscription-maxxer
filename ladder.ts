@@ -7,7 +7,7 @@ export type Rung = {
 	readonly provider: string;
 	readonly model: string;
 	readonly thinking?: string | undefined;
-	/** The model's name as people read it ("Claude Sonnet 5.6"), for the Auto entry in the model menu. */
+	/** The model's name as people read it ("Claude Sonnet 5.6"), for the Sub Maxxer entry in the model menu. */
 	readonly name?: string | undefined;
 	readonly pool?: string | undefined;
 	readonly switchAt?: number | undefined;

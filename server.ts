@@ -1,18 +1,7 @@
 // Sub Maxxer's provider on the server, and the orders, limits and usage every session shares.
-import {
-	allow,
-	constant,
-	defineFacet,
-	deny,
-	invalid,
-	method,
-	obj,
-	query,
-	str,
-	type ThingId,
-} from "@earendil-works/pi-roam/v1";
+import { allow, constant, defineFacet, deny, invalid, method, obj, query, str } from "@earendil-works/pi-roam/v1";
 import { DEFAULT_PROMPT_CACHE, type ModelsRefreshedAt, PromptCache } from "@earendil-works/pi-roam/v1/providers";
-import { Things, thingServer } from "@earendil-works/pi-roam/v1/server";
+import { thingServer } from "@earendil-works/pi-roam/v1/server";
 import { ModelDefinitions, ModelRows, modelRows, setPromptCache } from "@earendil-works/pi-roam/v1/server/providers";
 import {
 	CHOICES,
@@ -79,17 +68,7 @@ const INFO = {
 };
 
 export default defineFacet((host, self) => {
-	// Installs from before 0.3.0 still name the provider thing Auto; its seed is Sub Maxxer now.
-	let first: (thing: ThingId) => void = () => {};
-	const seen = new Promise<ThingId>((resolve) => {
-		first = resolve;
-	});
 	host.serve(Rows, (_params, object) => {
-		const things = object.get(Things, {});
-		object.onLive(async (ctx) => {
-			const thing = await seen;
-			if ((await things.nameOf({ thing }, ctx)) === "Auto") await things.rename({ thing, name: "Sub Maxxer" }, ctx);
-		});
 		// The menu's name follows the orders and the limits: the model a request now would go to.
 		const store = object.get(Store, {});
 		const infos = object.derive([store.head], ([head]) =>
@@ -104,7 +83,6 @@ export default defineFacet((host, self) => {
 	thingServer(host, MaxxerKind, {
 		values: [PromptCacheValue],
 		implement: ({ thing, self: object }) => {
-			first(thing);
 			const promptCache = PromptCacheValue.at(object, thing);
 			const store = object.get(Store, {});
 			return {
