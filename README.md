@@ -1,8 +1,8 @@
-# Sub Maxxer
+# Pi Roam Subscription Maxxer
 
 Cycle through your Claude and ChatGPT subscriptions to get the most out of both.
 
-Sub Maxxer uses Claude until you hit its limit, switches to ChatGPT, and goes back when Claude resets. Your
+It uses Claude until you hit its limit, switches to ChatGPT, and goes back when Claude resets. Your
 conversation carries on.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
