@@ -10,7 +10,17 @@ import {
 	type SimpleStreamOptions,
 } from "@earendil-works/pi-roam/v1/worker";
 import { AUTO_PROVIDER } from "./contract.ts";
-import { busyLimits, firstFree, isLimit, type Limit, type Limits, limitAfter, poolOf, type Rung } from "./ladder.ts";
+import {
+	busyLimits,
+	firstFree,
+	isTooBig,
+	type Limit,
+	type Limits,
+	limitAfter,
+	poolOf,
+	type Rung,
+	refusalOf,
+} from "./ladder.ts";
 import { fullUntil, type Reading, readUsage, SWITCH_AT, track, type Usage } from "./usage.ts";
 
 /** What a request needs of the model it goes to. */
@@ -56,6 +66,11 @@ const failed = (model: Model<Api>, text: string): AssistantMessage => ({
 
 /** Until when each pool is passed over: a refusal's limit, or a window as full as its entry allows. */
 const taken = busyLimits;
+
+/** The most output tokens a request asks for, and how far a request too big to pay for is cut down. */
+const OUTPUT_CAP = 32_000;
+const SMALLEST_OUTPUT = 4_096;
+const SMALLER_TRIES = 3;
 
 async function route(
 	routing: Routing,
@@ -113,44 +128,62 @@ async function route(
 			continue;
 		}
 		names.set(rung, target.model.name);
-		let reading: Reading | undefined;
 		const model = { ...target.model, baseUrl: target.auth.baseUrl ?? target.model.baseUrl };
-		const inner = target.stream(model, context, {
-			...options,
-			...(options?.maxTokens === undefined ? {} : { maxTokens: Math.min(options.maxTokens, model.maxTokens) }),
-			...(target.auth.apiKey === undefined ? {} : { apiKey: target.auth.apiKey }),
-			headers: { ...options?.headers, ...target.auth.headers } as Record<string, string>,
-			...(target.env === undefined ? {} : { env: target.env }),
-			onResponse: async (response, of) => {
-				reading = readUsage(new Headers(response.headers), Date.now()) ?? reading;
-				await options?.onResponse?.(response, of);
-			},
-		});
+		// What a request may ask for at most: never more than the model's own, and never more than `OUTPUT_CAP`. A
+		// service may refuse a request whose worst case its credits can't cover, which says nothing about the pool: the
+		// cap is halved and the same model tried again (`isTooBig`).
+		let cap = Math.min(options?.maxTokens ?? model.maxTokens, model.maxTokens, OUTPUT_CAP);
+		let smaller = 0;
+		let reading: Reading | undefined;
 		// Held back until something real arrives, so a refusal can still go elsewhere unseen.
-		let begun = false;
-		let start: Parameters<typeof out.push>[0] | undefined;
 		let refused: string | undefined;
 		// The end is handed on last, after what it tells of the limits is kept: the next request must see it.
 		let end: Parameters<typeof out.push>[0] | undefined;
-		for await (const event of inner) {
-			if (!begun && event.type === "start") {
-				start = event;
+		for (;;) {
+			reading = undefined;
+			const inner = target.stream(model, context, {
+				...options,
+				maxTokens: cap,
+				...(target.auth.apiKey === undefined ? {} : { apiKey: target.auth.apiKey }),
+				headers: { ...options?.headers, ...target.auth.headers } as Record<string, string>,
+				...(target.env === undefined ? {} : { env: target.env }),
+				onResponse: async (response, of) => {
+					reading = readUsage(new Headers(response.headers), Date.now()) ?? reading;
+					await options?.onResponse?.(response, of);
+				},
+			});
+			let begun = false;
+			let start: Parameters<typeof out.push>[0] | undefined;
+			refused = undefined;
+			end = undefined;
+			for await (const event of inner) {
+				if (!begun && event.type === "start") {
+					start = event;
+					continue;
+				}
+				if (!begun && event.type === "error" && refusalOf(event.error.errorMessage ?? "") !== undefined) {
+					refused = event.error.errorMessage ?? "";
+					break;
+				}
+				if (!begun) {
+					begun = true;
+					if (start !== undefined) out.push(start);
+				}
+				if (event.type === "done" || event.type === "error") end = event;
+				else out.push(event);
+			}
+			if (refused === undefined) break;
+			// Too big to pay for: ask for less, on the same model, before giving up on it.
+			if (isTooBig(refused) && smaller < SMALLER_TRIES && cap > SMALLEST_OUTPUT) {
+				smaller += 1;
+				cap = Math.max(SMALLEST_OUTPUT, Math.floor(cap / 2));
 				continue;
 			}
-			if (!begun && event.type === "error" && isLimit(event.error.errorMessage ?? "")) {
-				refused = event.error.errorMessage ?? "";
-				break;
-			}
-			if (!begun) {
-				begun = true;
-				if (start !== undefined) out.push(start);
-			}
-			if (event.type === "done" || event.type === "error") end = event;
-			else out.push(event);
+			break;
 		}
 		const before = state.usage.find((each) => each.pool === pool);
 		if (reading !== undefined) {
-			const message = refused === undefined ? await inner.result() : undefined;
+			const message = end?.type === "done" ? end.message : undefined;
 			const tokens = message ? message.usage.input + message.usage.output + message.usage.cacheWrite : 0;
 			await routing.setUsage(track(pool, before, reading, tokens));
 		}
@@ -159,6 +192,12 @@ async function route(
 			if (end !== undefined) out.push(end);
 			out.end();
 			return;
+		}
+		// A request too big even at the smallest size is about the request, not a used-up pool: say why, and let the
+		// next entry answer instead.
+		if (isTooBig(refused)) {
+			unusable.set(rung, `${target.model.name}: ${refused}`);
+			continue;
 		}
 		// The service's own reset when its refusal gave one; else what the error says.
 		const until = reading && fullUntil(track(pool, before, reading, 0), rung.switchAt ?? SWITCH_AT, Date.now());

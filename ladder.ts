@@ -18,7 +18,13 @@ export type Limit = { readonly until: number; readonly misses: number };
 export type Limits = Readonly<Record<string, Limit>>;
 
 const LIMIT =
-	/usage.?limit|usage_limit|rate.?limit|too many requests|\b429\b|\b402\b|quota|allowance|out of (?:extra usage|budget|credits)|available balance|requires more credits/i;
+	/usage.?limit|usage_limit|rate.?limit|too many requests|\b429\b|\b402\b|quota|allowance|out of (?:extra usage|budget|credits)|available balance/i;
+/**
+ * A request too big for what is left to pay for it: the same model answers a smaller one. A service says it as
+ * "This request requires more credits, or fewer max_tokens", which is about the request, not about the pool.
+ */
+const TOO_BIG =
+	/fewer max_?tokens|requires more credits|max_?tokens.{0,40}(?:too (?:large|big)|exceed)|context.{0,20}(?:too long|length)/i;
 const WAIT =
 	/(?:try again|resets?|retry(?:ing)?[ -]?after|retry)\b[^0-9]{0,12}((?:\d+(?:\.\d+)?\s*[a-z]+[\s,]*(?:and\s+)?)+)/i;
 const UNITS: Readonly<Record<string, number>> = { d: 86_400_000, h: 3_600_000, m: 60_000, s: 1000 };
@@ -27,7 +33,18 @@ const LONGEST_WAIT = 5 * 3_600_000;
 
 export const poolOf = (rung: Rung): string => rung.pool ?? rung.provider;
 
-export const isLimit = (error: string): boolean => LIMIT.test(error);
+export const isLimit = (error: string): boolean => LIMIT.test(error) && !TOO_BIG.test(error);
+
+/** A refusal for the request's size: asking for fewer output tokens, on the same model, may answer it. */
+export const isTooBig = (error: string): boolean => TOO_BIG.test(error);
+
+/** Why a refused request is tried again or elsewhere: a limit (`limit`), or a request too big to pay for (`big`). */
+export type Refusal = "limit" | "big";
+
+export function refusalOf(error: string): Refusal | undefined {
+	if (isTooBig(error)) return "big";
+	return isLimit(error) ? "limit" : undefined;
+}
 
 /** How long the error says to wait, in milliseconds; `undefined`: it doesn't say. */
 export function waitOf(error: string): number | undefined {

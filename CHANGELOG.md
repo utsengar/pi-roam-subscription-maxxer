@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.1]
+
+- A request asks for at most 32k output tokens, and a service that refuses it for its cost ("requires more credits, or
+  fewer max_tokens") is asked again for half as much, on the same model, instead of being treated as a used-up pool:
+  the pool keeps its credits for the next request.
+
 ## [0.3.0]
 
 - The model and its provider are called **Sub Maxxer** instead of Auto (which is also an OpenRouter model). The

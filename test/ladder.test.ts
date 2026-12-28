@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { autoName, firstFree, isLimit, limitAfter, waitOf } from "../ladder.ts";
+import { autoName, firstFree, isLimit, isTooBig, limitAfter, refusalOf, waitOf } from "../ladder.ts";
 
 const MIN = 60_000;
 
@@ -10,10 +10,22 @@ it("reads what a used-up limit says, and not an overload", () => {
 		'429 {"type":"rate_limit_error"}',
 		"Monthly Google AI Ultra allowance reached (resets in 3d 2h).",
 		"You're out of extra usage",
-		"402 This request requires more credits",
+		"402 Payment Required",
 	])
 		assert.ok(isLimit(said), said);
 	assert.ok(!isLimit("529 overloaded_error"));
+});
+
+it("reads a request too big to pay for as about the request, not the pool", () => {
+	// OpenRouter's own words when the requested max_tokens is more than the credits can cover.
+	const said =
+		'402: {"message":"This request requires more credits, or fewer max_tokens. You requested up to 943606 tokens, but can only afford 751546."}';
+	assert.ok(isTooBig(said), said);
+	assert.equal(refusalOf(said), "big");
+	assert.ok(!isLimit(said));
+	assert.equal(refusalOf("You have hit your usage limit. Try again in ~3h."), "limit");
+	assert.equal(refusalOf("429 rate_limit_error"), "limit");
+	assert.equal(refusalOf("529 overloaded_error"), undefined);
 });
 
 it("reads the reset it names", () => {

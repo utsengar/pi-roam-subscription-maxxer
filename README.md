@@ -38,6 +38,9 @@ without reaching a limit, say "pretend the first quota is used up for 3 minutes"
 - You choose Sub Maxxer once. The real model is picked **at each request**, so new sessions, subagents and
   agent-started sessions on it need nothing else, and nothing has to switch back.
 - A refusal for a usage, rate or credit limit sends the same request on to the next entry.
+- A request asks for at most 32k output tokens. A service that refuses it for what it would cost ("requires more
+  credits, or fewer max_tokens", as OpenRouter does) is asked again for half as much, on the same model; the pool is
+  not marked used up.
 - Claude's replies say how full its 5-hour and weekly windows are. A full one is passed over until it resets. An
   entry can leave earlier with `switchAt` (a percentage).
 - Without a reset time it waits 15 minutes, doubling up to 5 hours.

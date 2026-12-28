@@ -12,15 +12,36 @@ import type { Usage } from "../usage.ts";
 
 let refusing: "" | "limit" | "broken" = "";
 let used = "0.10";
+/** Above this many output tokens the stand-ins refuse for the request's cost alone, as OpenRouter does. */
+let tooBigOver = 0;
 const asked: string[] = [];
+/** What each stand-in was asked for, per request, in output tokens. */
+const sizes: Record<string, number[]> = {};
 const servers: Server[] = [];
 const urls: Record<string, string> = {};
 
 function standIn(name: string): Promise<void> {
 	const server = createServer((request, response) => {
-		request.resume();
+		let body = "";
+		request.on("data", (chunk) => {
+			body += chunk;
+		});
 		request.on("end", () => {
 			asked.push(name);
+			const sent = JSON.parse(body || "{}") as { max_tokens?: number; max_completion_tokens?: number };
+			const askedFor = Number(sent.max_tokens ?? sent.max_completion_tokens ?? 0);
+			sizes[name] = [...(sizes[name] ?? []), askedFor];
+			if (tooBigOver > 0 && askedFor > tooBigOver) {
+				response.writeHead(402, { "content-type": "application/json", "x-should-retry": "false" });
+				response.end(
+					JSON.stringify({
+						error: {
+							message: `This request requires more credits, or fewer max_tokens. You requested up to ${askedFor} tokens, but can only afford ${tooBigOver}.`,
+						},
+					}),
+				);
+				return;
+			}
 			if (name === "plan" && refusing !== "") {
 				response.writeHead(refusing === "limit" ? 429 : 500, {
 					"content-type": "application/json",
@@ -115,6 +136,42 @@ it("sends to the first entry", async () => {
 	refusing = "";
 	used = "0.10";
 	assert.deepEqual((await auto().ask()).asked, ["plan"]);
+});
+
+it("asks for less output rather than calling a pool used up, when the request is too big to pay for", async () => {
+	const a = auto();
+	refusing = "";
+	// The first entry says it is full, so the next request goes to the paid one, which refuses any request above 4096.
+	used = "1";
+	await a.ask();
+	sizes.cheap = [];
+	tooBigOver = 4_096;
+	const answer = await a.ask();
+	assert.equal(answer.text, "from cheap");
+	assert.equal(answer.error, undefined);
+	// Asking for less each time: the model's most, then halves of it, down to the one it can afford.
+	assert.deepEqual(sizes.cheap, [32_000, 16_000, 8_000, 4_096]);
+	// Not a used-up pool: the next request may use it at once.
+	assert.deepEqual([...a.limits.keys()], []);
+	tooBigOver = 0;
+	used = "0.10";
+	// The window it said was full resets a second later: the first entry takes the next request again.
+	await delay(2200);
+	assert.deepEqual((await a.ask()).asked, ["plan"]);
+});
+
+it("says why when the request is too big even at the smallest size", async () => {
+	const a = auto();
+	refusing = "";
+	used = "1";
+	await a.ask();
+	tooBigOver = 1_000;
+	const answer = await a.ask();
+	assert.match(answer.error ?? "", /fewer max_tokens/);
+	// Still not a used-up pool: only this request was too big.
+	assert.deepEqual([...a.limits.keys()], []);
+	tooBigOver = 0;
+	used = "0.10";
 });
 
 it("moves on inside the same request when refused for a limit, stays away, and comes back", async () => {
