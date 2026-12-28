@@ -20,7 +20,8 @@ On your Pi's **Plugins** page choose **Add plugin**, or run:
 pi-roam plugin install git:github.com/utsengar/pi-roam-subscription-maxxer
 ```
 
-Needs Pi Roam 1.10 or newer.
+Needs Pi Roam 1.10 or newer. On 1.10 it has been run with real Claude and OpenRouter sign-ins; on 1.12 with a stand-in
+model service only.
 
 ## Use
 
@@ -74,6 +75,9 @@ npm install --ignore-scripts
 npm run check
 npm test
 ```
+
+The screenshot test loads the plugin into a real Pi, so `@earendil-works/pi-roam` must resolve from outside the
+checkout (a `node_modules` in a parent folder, or a link), or the build refuses the provider contracts.
 
 Screenshots: `MAXXER_SHOTS=docs/screenshots CHROMIUM_BIN=<chrome> node --import
 @earendil-works/pi-roam/v1/testing/register --test test/screenshots.test.ts`
