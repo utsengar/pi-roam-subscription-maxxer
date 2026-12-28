@@ -32,6 +32,8 @@ export const RungSchema = obj({
 	provider: str({ min: 1, max: 200 }),
 	model: str({ min: 1, max: 200 }),
 	thinking: opt(str({ max: 20 })),
+	/** The model's name as people read it ("Claude Sonnet 5.6"), for the Auto entry in the model menu. */
+	name: opt(str({ max: 200 })),
 	pool: opt(str({ max: 80 })),
 	/** Percent of a window at which the entry is passed over (default 100: use it all). */
 	switchAt: opt(int({ min: 1, max: 100 })),

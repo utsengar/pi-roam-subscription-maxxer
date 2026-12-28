@@ -1,10 +1,14 @@
 // The rules, with nothing of Pi in them: what reads as a used-up limit, when it ends, and which entry to use.
 
+import { fullUntil, SWITCH_AT, type Usage } from "./usage.ts";
+
 /** One entry of the list, best first. Entries with one `pool` share a quota (none given: the provider's id). */
 export type Rung = {
 	readonly provider: string;
 	readonly model: string;
 	readonly thinking?: string | undefined;
+	/** The model's name as people read it ("Claude Sonnet 5.6"), for the Auto entry in the model menu. */
+	readonly name?: string | undefined;
 	readonly pool?: string | undefined;
 	readonly switchAt?: number | undefined;
 };
@@ -44,6 +48,44 @@ export function limitAfter(before: Limit | undefined, error: string, now: number
 	if (said !== undefined) return { until: now + said, misses: 0 };
 	const misses = (before?.misses ?? 0) + 1;
 	return { until: now + Math.min(FIRST_WAIT * 2 ** (misses - 1), LONGEST_WAIT), misses };
+}
+
+/**
+ * Until when each pool is passed over: a refusal's limit, or a window as full as its entry allows (`switchAt`).
+ */
+export function busyLimits(ladder: readonly Rung[], limits: Limits, usage: readonly Usage[], now: number): Limits {
+	const all: Record<string, Limit> = { ...limits };
+	for (const rung of ladder) {
+		const pool = poolOf(rung);
+		const known = usage.find((each) => each.pool === pool);
+		const until = known && fullUntil(known, rung.switchAt ?? SWITCH_AT, now);
+		if (until !== undefined && until > (all[pool]?.until ?? 0)) all[pool] = { until, misses: 0 };
+	}
+	return all;
+}
+
+/** The entry a request now would go to first: the first one with quota left. */
+export function nextUp(
+	ladder: readonly Rung[],
+	limits: Limits,
+	usage: readonly Usage[],
+	now: number,
+): Rung | undefined {
+	return firstFree(ladder, busyLimits(ladder, limits, usage, now), now, () => true);
+}
+
+/** What the model menu calls the Auto entry: the model a request now would go to, or that none would. */
+export function autoName(
+	ladder: readonly Rung[],
+	limits: readonly (Limit & { readonly pool: string })[],
+	usage: readonly Usage[],
+	now: number,
+	whenEmpty: string,
+): string {
+	if (ladder.length === 0) return whenEmpty;
+	const byPool: Limits = Object.fromEntries(limits.map((limit) => [limit.pool, limit]));
+	const rung = nextUp(ladder, byPool, usage, now);
+	return rung === undefined ? "Auto (all used up)" : `Auto · ${rung.name ?? rung.model}`;
 }
 
 /** The first entry that is available and not used up. */

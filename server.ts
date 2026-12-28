@@ -1,19 +1,35 @@
 // Auto's provider on the server, and the rule, limits and usage every session shares.
-import { allow, constant, defineFacet, deny, invalid, method, obj, str } from "@earendil-works/pi-roam/v1";
+import { allow, arr, constant, defineFacet, deny, invalid, method, obj, query, str } from "@earendil-works/pi-roam/v1";
 import { DEFAULT_PROMPT_CACHE, type ModelsRefreshedAt, PromptCache } from "@earendil-works/pi-roam/v1/providers";
 import { thingServer } from "@earendil-works/pi-roam/v1/server";
 import { ModelDefinitions, ModelRows, modelRows, setPromptCache } from "@earendil-works/pi-roam/v1/server/providers";
-import { AUTO_MODEL, AUTO_PROVIDER, AutoKind, type State, StateSchema, Switching } from "./contract.ts";
+import {
+	AUTO_MODEL,
+	AUTO_PROVIDER,
+	AutoKind,
+	LimitSchema,
+	RungSchema,
+	type State,
+	StateSchema,
+	Switching,
+	UsageSchema,
+} from "./contract.ts";
+import { autoName } from "./ladder.ts";
 import { maxxerPlugin } from "./plugin.ts";
 
 /** One row per value (`ladder`, `limits`, `usage`, `last`), each as JSON. */
 const Values = maxxerPlugin.table("values", { version: 1, columns: { name: str(), value: str() }, key: ["name"] });
+
+const HeadSchema = obj({ ladder: arr(RungSchema), limits: arr(LimitSchema), usage: arr(UsageSchema) });
+type Head = { ladder: State["ladder"]; limits: State["limits"]; usage: State["usage"] };
 
 const Store = maxxerPlugin.local("store", {
 	version: 1,
 	params: {},
 	members: {
 		read: method(obj({}), StateSchema),
+		/** Only what the menu's name is worked out from: the rule, what ran out, how full it is. */
+		head: HeadSchema,
 		change: method(obj({ name: str(), id: str(), item: str() })),
 	},
 });
@@ -39,7 +55,14 @@ const INFOS = [
 ];
 
 export default defineFacet((host, self) => {
-	host.serve(Rows, (_params, object) => ({ rows: modelRows(object, constant(INFOS)) }));
+	host.serve(Rows, (_params, object) => {
+		// The menu's name follows the rule and the limits: the model a request now would go to.
+		const store = object.get(Store, {});
+		const infos = object.derive([store.head], ([head]) => [
+			{ ...INFOS[0], name: autoName(head.ladder, head.limits, head.usage, Date.now(), AUTO_MODEL.name) },
+		]);
+		return { rows: modelRows(object, infos) };
+	});
 	thingServer(host, AutoKind, {
 		values: [PromptCacheValue],
 		implement: ({ thing, self: object }) => {
@@ -76,17 +99,30 @@ export default defineFacet((host, self) => {
 
 	host.serve(Store, (_params, object) => {
 		const values = object.table(Values);
+		// Live: read once, and again after every commit that writes `Values`.
+		const all = object.query(
+			values,
+			query(Values).orderBy((row) => row.name, "asc"),
+			16,
+		);
+		const list = (tx: Parameters<Parameters<typeof object.tx>[0]>[0], name: string) =>
+			tx.get(values, { name }).then((row) => JSON.parse(row?.value ?? "[]"));
 		return {
 			read: (_args, ctx) =>
-				object.tx(async (tx) => {
-					const list = async (name: string) => JSON.parse((await tx.get(values, { name }))?.value ?? "[]");
-					return {
-						ladder: await list("ladder"),
-						limits: await list("limits"),
-						usage: await list("usage"),
-						last: await list("last"),
-					} as State;
-				}, ctx),
+				object.tx(
+					async (tx) =>
+						({
+							ladder: await list(tx, "ladder"),
+							limits: await list(tx, "limits"),
+							usage: await list(tx, "usage"),
+							last: await list(tx, "last"),
+						}) as State,
+					ctx,
+				),
+			head: object.derive([all], ([rows]) => {
+				const get = (name: string) => JSON.parse(rows.find((row) => row.name === name)?.value ?? "[]");
+				return { ladder: get("ladder"), limits: get("limits"), usage: get("usage") } as Head;
+			}),
 			// `id` `""`: `item` is the whole value. Else the entry of that pool is replaced by `item`.
 			change: ({ name, id, item }, ctx) =>
 				object.tx(async (tx) => {

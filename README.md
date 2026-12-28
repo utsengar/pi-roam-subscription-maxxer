@@ -41,7 +41,9 @@ without reaching a limit, say "pretend the first quota is used up for 3 minutes"
   entry can leave earlier with `switchAt` (a percentage).
 - Without a reset time it waits 15 minutes, doubling up to 5 hours.
 - An entry you are signed out of is skipped.
-- When the model changes, one line in the conversation says which and why. The model never reads that line.
+- When the model changes, one line in the conversation says which and why. The model never reads that line. The
+  model menu's Auto entry also names the model a request would go to now ("Auto · Claude Sonnet"), and follows the
+  limits.
 
 ## Read before you use it
 

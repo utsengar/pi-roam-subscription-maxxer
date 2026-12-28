@@ -199,9 +199,10 @@ export default defineFacet((host) => {
 							row.name !== "Auto" &&
 							row.models.some((each) => each.model === rung.model),
 					);
-					if (row === undefined)
+					const info = row?.models.find((each) => each.model === rung.model);
+					if (row === undefined || info === undefined)
 						throw new Error(`subscription-maxxer: not a model Auto can use: ${rung.provider}/${rung.model}`);
-					return { ...rung, provider: row.provider };
+					return { ...rung, provider: row.provider, name: info.name };
 				});
 				await server(context, (s, ctx) => s.setLadder({ ladder: found }, ctx));
 				const auto = offered.find((row) => row.name === "Auto");

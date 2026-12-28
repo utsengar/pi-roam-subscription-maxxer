@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { firstFree, isLimit, limitAfter, waitOf } from "../ladder.ts";
+import { autoName, firstFree, isLimit, limitAfter, waitOf } from "../ladder.ts";
 
 const MIN = 60_000;
 
@@ -41,4 +41,40 @@ it("takes the first entry whose quota is free", () => {
 	const limits = { codex: { until: 10, misses: 1 } };
 	assert.equal(firstFree(ladder, limits, 5, () => true)?.model, "c");
 	assert.equal(firstFree(ladder, limits, 11, () => true)?.model, "a");
+});
+
+it("names Auto in the model menu after the model it would use now", () => {
+	const ladder = [
+		{ provider: "plan", model: "claude", name: "Claude Sonnet", pool: "plan" },
+		{ provider: "paid", model: "deepseek", name: "DeepSeek Flash", pool: "paid" },
+	];
+	const full = [
+		{
+			pool: "plan",
+			windows: [{ window: "5h", used: 100, resetsAt: 10 * MIN, sinceUsed: 0, sinceTokens: 0, rise: 0 }],
+			blocked: false,
+			readAt: 0,
+		},
+	];
+	assert.equal(autoName([], [], [], 0, "Auto (no rule)"), "Auto (no rule)");
+	assert.equal(autoName(ladder, [], [], 0, "Auto"), "Auto · Claude Sonnet");
+	// Used up past the switch point: the next entry.
+	assert.equal(autoName(ladder, [], full, 0, "Auto"), "Auto · DeepSeek Flash");
+	// After the reset, back to the first; a refusal's limit works the same.
+	assert.equal(autoName(ladder, [], full, 11 * MIN, "Auto"), "Auto · Claude Sonnet");
+	assert.equal(
+		autoName(ladder, [{ pool: "plan", until: 10 * MIN, misses: 0 }], [], 0, "Auto"),
+		"Auto · DeepSeek Flash",
+	);
+	// Nothing left anywhere.
+	assert.equal(
+		autoName(
+			[{ provider: "plan", model: "claude", pool: "plan" }],
+			[{ pool: "plan", until: 10 * MIN, misses: 0 }],
+			[],
+			0,
+			"Auto",
+		),
+		"Auto (all used up)",
+	);
 });

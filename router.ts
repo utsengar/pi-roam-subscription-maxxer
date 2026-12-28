@@ -10,7 +10,7 @@ import {
 	type SimpleStreamOptions,
 } from "@earendil-works/pi-roam/v1/worker";
 import { AUTO_PROVIDER } from "./contract.ts";
-import { firstFree, isLimit, type Limit, type Limits, limitAfter, poolOf, type Rung } from "./ladder.ts";
+import { busyLimits, firstFree, isLimit, type Limit, type Limits, limitAfter, poolOf, type Rung } from "./ladder.ts";
 import { fullUntil, type Reading, readUsage, SWITCH_AT, track, type Usage } from "./usage.ts";
 
 /** What a request needs of the model it goes to. */
@@ -55,16 +55,7 @@ const failed = (model: Model<Api>, text: string): AssistantMessage => ({
 });
 
 /** Until when each pool is passed over: a refusal's limit, or a window as full as its entry allows. */
-function taken(ladder: readonly Rung[], limits: Limits, usage: readonly Usage[], now: number): Limits {
-	const all: Record<string, Limit> = { ...limits };
-	for (const rung of ladder) {
-		const pool = poolOf(rung);
-		const known = usage.find((each) => each.pool === pool);
-		const until = known && fullUntil(known, rung.switchAt ?? SWITCH_AT, now);
-		if (until !== undefined && until > (all[pool]?.until ?? 0)) all[pool] = { until, misses: 0 };
-	}
-	return all;
-}
+const taken = busyLimits;
 
 async function route(
 	routing: Routing,
@@ -168,7 +159,7 @@ async function route(
 			return;
 		}
 		// The service's own reset when its refusal gave one; else what the error says.
-		const until = reading && fullUntil(track(pool, before, reading, 0), 100, Date.now());
+		const until = reading && fullUntil(track(pool, before, reading, 0), rung.switchAt ?? SWITCH_AT, Date.now());
 		const limit = until ? { until, misses: 0 } : limitAfter(limits[pool], refused, Date.now());
 		limits = { ...limits, [pool]: limit };
 		await routing.setLimit({ pool, ...limit });

@@ -120,9 +120,12 @@ it("shows which model answers, and why it changed", { skip: OUT === undefined, t
 	await say("Set Auto: Claude first, then DeepSeek.", "Auto is set");
 	await say("What can I cook for dinner?", "Lemon chickpea pasta");
 	await waitFor("Auto is using Claude Sonnet.");
+	// The model menu's entry says which model Auto is on.
+	await waitFor("Auto · Claude Sonnet");
 	limited = true;
 	await say("Make me the shopping list.", "two lemons");
 	await waitFor("Claude Sonnet is used up until");
+	await waitFor("Auto · DeepSeek Flash");
 	await sleep(1000);
 	await browser.screenshot(join(OUT!, "desktop.png"));
 	await browser.size(PHONE);
