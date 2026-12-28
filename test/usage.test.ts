@@ -4,9 +4,10 @@ import { lineOf } from "../line.ts";
 import { fullUntil, readUsage, tokensLeft, track } from "../usage.ts";
 
 // The headers of a real Claude reply.
-const claude = (five: string, seven: string) =>
+const claude = (five: string, seven: string, status = "allowed", refused = "") =>
 	new Headers({
-		"anthropic-ratelimit-unified-status": "allowed",
+		"anthropic-ratelimit-unified-status": status,
+		...(refused === "" ? {} : { [`anthropic-ratelimit-unified-${refused}-status`]: "rejected" }),
 		"anthropic-ratelimit-unified-5h-utilization": five,
 		"anthropic-ratelimit-unified-5h-reset": "1000",
 		"anthropic-ratelimit-unified-7d-utilization": seven,
@@ -26,6 +27,18 @@ it("leaves before a window fills, until it resets", () => {
 	assert.equal(fullUntil(at("0.94"), 95, 0), undefined);
 	assert.equal(fullUntil(at("0.95"), 95, 0), 1_000_000);
 	assert.equal(fullUntil(at("0.95"), 95, 2_000_000), undefined);
+});
+
+it("refuses until the refused window resets, and no longer", () => {
+	// A 5h window the service refused for: full whatever its percentage, blocked until its own reset.
+	const at = track("p", undefined, readUsage(claude("0.60", "0.10", "rejected", "5h"), 0)!, 0);
+	assert.equal(fullUntil(at, 100, 500_000), 1_000_000);
+	assert.equal(at.blockedUntil, 1_000_000);
+	// Its reset passed: a reading that old refuses nothing, though the account's status said rejected.
+	assert.equal(fullUntil(at, 100, 1_500_000), undefined);
+	// Refused for the account alone: back at the soonest reset it names.
+	const all = track("p", undefined, readUsage(claude("0.60", "0.10", "rejected"), 0)!, 0);
+	assert.equal(fullUntil(all, 100, 0), 1_000_000);
 });
 
 it("estimates the tokens left once the window has moved", () => {

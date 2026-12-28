@@ -1,5 +1,5 @@
 // Sub Maxxer's model provider kind, and what a session's worker asks the server: the rule, what ran out, how full it is.
-import { arr, bool, int, method, obj, opt, Server, SessionId, type Static, str } from "@earendil-works/pi-roam/v1";
+import { arr, int, method, obj, opt, Server, SessionId, type Static, str } from "@earendil-works/pi-roam/v1";
 import { type ModelId, ModelProvider, type ProviderTypeId } from "@earendil-works/pi-roam/v1/providers";
 import { maxxerPlugin } from "./plugin.ts";
 
@@ -53,7 +53,8 @@ const WindowSchema = obj({
 export const UsageSchema = obj({
 	pool: str({ max: 200 }),
 	windows: arr(WindowSchema),
-	blocked: bool(),
+	/** Until when the service refuses this pool (`0`: it doesn't). A reading older than its reset refuses nothing. */
+	blockedUntil: int({ min: 0 }),
 	readAt: int({ min: 0 }),
 });
 

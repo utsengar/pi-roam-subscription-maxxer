@@ -64,7 +64,7 @@ it("names Sub Maxxer in the model menu after the model it would use now", () => 
 		{
 			pool: "plan",
 			windows: [{ window: "5h", used: 100, resetsAt: 10 * MIN, sinceUsed: 0, sinceTokens: 0, rise: 0 }],
-			blocked: false,
+			blockedUntil: 0,
 			readAt: 0,
 		},
 	];

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.2]
+
+- A window the service refuses for is full until *its own* reset, so a reading whose reset has since passed stops
+  blocking anything: Claude's 5-hour window resetting hours ago no longer keeps requests away until the weekly reset.
+
 ## [0.3.1]
 
 - A request asks for at most 32k output tokens, and a service that refuses it for its cost ("requires more credits, or
