@@ -1,6 +1,6 @@
 # Sub Maxxer
 
-### Cycle through your Claude and ChatGPT subscriptions to get the most out of both
+Cycle through your Claude and ChatGPT subscriptions to get the most out of both.
 
 Sub Maxxer uses Claude until you hit its limit, switches to ChatGPT, and goes back when Claude resets. Your
 conversation carries on.
