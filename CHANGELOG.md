@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.3]
+
+- A `usage` row written before 0.3.2 is read as it is, instead of failing the check that reads them.
+
 ## [0.3.2]
 
 - A window the service refuses for is full until *its own* reset, so a reading whose reset has since passed stops

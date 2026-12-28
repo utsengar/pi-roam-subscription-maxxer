@@ -32,6 +32,16 @@ import { maxxerPlugin } from "./plugin.ts";
 /** One row per value (`ladder`, `limits`, `usage`, `last`), each as JSON. */
 const Values = maxxerPlugin.table("values", { version: 1, columns: { name: str(), value: str() }, key: ["name"] });
 
+/**
+ * What was written of the `usage` rows: a row from before 0.3.2 kept `blocked`, a bool, instead of `blockedUntil`;
+ * it blocks nothing now.
+ */
+const usageRows = (rows: unknown): State["usage"] =>
+	(Array.isArray(rows) ? rows : []).map((each) => {
+		const { blocked: _blocked, ...rest } = each as Record<string, unknown>;
+		return { blockedUntil: 0, ...rest };
+	}) as State["usage"];
+
 const HeadSchema = obj({ ladder: arr(RungSchema), limits: arr(LimitSchema), usage: arr(UsageSchema) });
 type Head = { ladder: State["ladder"]; limits: State["limits"]; usage: State["usage"] };
 
@@ -137,14 +147,14 @@ export default defineFacet((host, self) => {
 						({
 							ladder: await list(tx, "ladder"),
 							limits: await list(tx, "limits"),
-							usage: await list(tx, "usage"),
+							usage: usageRows(await list(tx, "usage")),
 							last: await list(tx, "last"),
 						}) as State,
 					ctx,
 				),
 			head: object.derive([all], ([rows]) => {
 				const get = (name: string) => JSON.parse(rows.find((row) => row.name === name)?.value ?? "[]");
-				return { ladder: get("ladder"), limits: get("limits"), usage: get("usage") } as Head;
+				return { ladder: get("ladder"), limits: get("limits"), usage: usageRows(get("usage")) } as Head;
 			}),
 			// `id` `""`: `item` is the whole value. Else the entry of that pool is replaced by `item`.
 			change: ({ name, id, item }, ctx) =>
