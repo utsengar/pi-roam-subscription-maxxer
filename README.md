@@ -5,7 +5,7 @@ the next model.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Pi Roam plugin](https://img.shields.io/badge/Pi%20Roam-plugin-2a6580.svg)](https://github.com/earendil-works/pi/tree/main/apps/roam)
-[![Pi Roam 1.12+](https://img.shields.io/badge/Pi%20Roam-1.12%2B-555555.svg)](#set-it-up)
+[![Pi Roam 1.12+](https://img.shields.io/badge/Pi%20Roam-1.12%2B-555555.svg)](#get-started)
 
 <img src="docs/screenshots/model-menu.png" alt="Pi Roam's model menu with two Sub Maxxer choices: Deep, on Claude Opus, and Everyday, on Claude Sonnet" width="420">
 
