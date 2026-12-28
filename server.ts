@@ -31,6 +31,8 @@ const INFOS = [
 		model: AUTO_MODEL.id,
 		name: AUTO_MODEL.name,
 		reasoning: AUTO_MODEL.reasoning,
+		// Pi 1.12 lists a model's thinking levels; 1.10 has no such field.
+		thinkingLevels: ["off" as const, "minimal" as const, "low" as const, "medium" as const, "high" as const],
 		contextWindow: AUTO_MODEL.contextWindow,
 		cost: AUTO_MODEL.cost,
 	},

@@ -61,6 +61,7 @@ const TYPED = FAUX_TYPED_MODELS.map((model) => ({
 
 /** The models as `models` lists them. */
 const INFOS = FAUX_MODELS.map(({ id, name, reasoning, contextWindow, cost }) => ({
+	thinkingLevels: ["off" as const],
 	model: id,
 	name,
 	reasoning,
