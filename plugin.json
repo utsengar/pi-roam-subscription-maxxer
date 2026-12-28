@@ -2,6 +2,6 @@
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "utsengar.subscription-maxxer",
 	"version": "0.6.0",
-	"title": "Subscription Maxxer",
-	"description": "Sub Maxxer for Pi Roam: use your subscriptions first, then a paid model, and see which and why"
+	"title": "Sub Maxxer",
+	"description": "Sub Maxxer: a Pi Roam plugin that uses your AI subscriptions first, then a paid model, and says which and why"
 }
